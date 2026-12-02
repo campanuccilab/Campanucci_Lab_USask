@@ -9134,8 +9134,9 @@ function createCFDetailMotion(options){
    Whether a gesture is ours is decided before anything is prevented: one that
    carries on leaving the journey, or backs out of an entry, stays native.
    Leaving is native at both ends: up at the opening, down at the runway end.
-   Outside the journey scrolling is left alone, except that a gesture starting
-   just above it docks onto the opening, one that would carry the page back up
+   Outside the journey scrolling is left alone, except that a gesture made while
+   the opening scene is on screen below glides the page all the way into it
+   (arriving is one gesture too), one that would carry the page back up
    across the runway's end (or is made while the pinned scene is still on
    screen below it) returns to the last part, and a scroll the visitor makes
    that stops half-way through a change settles onto a part. Wheel and keys
@@ -9189,7 +9190,10 @@ function createCFDetailMotion(options){
   var QUEUE_MAX=6,LOCK_MAX_MS=4000;
   var TOL_PX=12;          // within this many px of a part counts as on it (lazy images and scroll anchoring move the runway a few px)
   var ENTRY_MERGE_PX=48;  // this close above the opening, a gesture from rest plays S0->S1 directly
-  var DOCK=.35;           // a wheel/key gesture that starts this many viewport-heights above the journey docks onto it (never from below)
+  // A gesture that starts while the opening scene is on screen below (its top edge
+  // within this share of the visible approach) glides the page all the way into S0:
+  // arriving is one gesture too. Wheel, keys, and swipes that start on the scene. Never from below.
+  var DOCK=1;
   var SETTLE_QUIET_MS=180,SETTLE_INPUT_MS=4000,SETTLE_BACK=.12,FIGHT_PX=24,LEAVE_VH=.6;
   var SUSTAIN_MS=250;     // input still going this long after a part lands (a wheel kept rolling, a key held) plays the next part
   var WHEEL_IDLE_MS=560;  // Chromium keeps a mouse-wheel sequence latched for ~500 ms: no settling inside that window
@@ -9296,7 +9300,7 @@ function createCFDetailMotion(options){
   }
   // A gesture that starts (fresh, within the dock zone above) or carries (dy) the page into the journey from outside it.
   function entry(g,dir,dy,fresh,dock){
-    var reach=(fresh?dock:0)*g.vh;
+    var reach=fresh?dock*Math.max(0,g.vh-inset):0;      // the opening scene is on screen below
     if(dir>0&&g.p<-g.tol){
       if(fresh&&g.start-g.y<=ENTRY_MERGE_PX)return stepMove(0,1,g.p);   // e.g. a #cf-research link lands 22 px short
       if(g.y+dy>=g.start-TOL_PX||g.start-g.y<=reach)return edgeMove('enter',g,g.p,0,0);
@@ -9592,7 +9596,8 @@ function createCFDetailMotion(options){
     touch=null;lastUser=now();if(!listening||e.touches.length!==1)return;
     var p=e.touches[0];touch={x:p.clientX,y:p.clientY,target:e.target,decided:false,owned:false,via:false,dy:0};
   }
-  // Outside the runway a touch is ours only a few px short of the opening, or where the
+  // Outside the runway a touch is ours only above the opening while its scene is on screen
+  // (the listeners sit on #cf-research, so only swipes that start on the CF section), or where the
   // pinned scene is still on screen below it (plan's 'below' zone); everywhere else
   // nudges stay native and a fling that runs in is settled afterwards. During a move it is
   // ours unless it carries on (or backs out of) leaving the journey.
@@ -9600,7 +9605,7 @@ function createCFDetailMotion(options){
     if(anim)return !letGo(dir);
     var g=geo();
     if(plan(g,dir))return true;
-    return dir>0&&g.p<-g.tol&&g.start-g.y<=ENTRY_MERGE_PX;
+    return dir>0&&g.p<-g.tol&&g.start-g.y<=Math.max(ENTRY_MERGE_PX,DOCK*Math.max(0,g.vh-inset));
   }
   function onTouchMove(e){
     var s=touch;if(!s||e.defaultPrevented)return;
@@ -9625,7 +9630,7 @@ function createCFDetailMotion(options){
     var s=touch;touch=null;lastUser=now();if(!s||!s.owned)return;
     if(Math.abs(s.dy||0)>=SWIPE_PX&&active()){
       var dir=s.dy>0?1:-1,d;
-      if(anim)d=redirect(dir);else{var m=find(dir,s.dy,true,0);d=m?{move:m}:null;}
+      if(anim)d=redirect(dir);else{var m=find(dir,s.dy,true,DOCK);d=m?{move:m}:null;}
       // Owned only because a move was running, and nothing is left to play: the swipe was
       // still the visitor's scroll, so it glides its own distance that way (never swallowed).
       if(!d&&s.via){var g=geo(),to=g.p+s.dy/g.travel;d={move:edgeMove('leave',g,g.p,to,to)};}
