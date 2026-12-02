@@ -2556,6 +2556,11 @@ html.pre-reveal section#cf-research.cf-cinema-active,html.pre-reveal section#cf-
   #cfJourney.is-static .cfj-node-name,#cfJourney.is-static .cfj-node-flag{transform:none}
   #cfJourney.is-static .cfj-explore-cue{margin:0}
 }
+/* A brake used by the cf-step-scroll script only while it takes over a wheel
+   stream the browser will not let it cancel; ordinary steps never set it.
+   scrollbar-gutter:stable on html keeps the page from shifting sideways while
+   the scrollbar is hidden. */
+html.cf-step-lock{overflow:hidden}
 </style>
 
 <!-- ========================= [3] PAGE STRUCTURE ========================= -->
@@ -9109,6 +9114,629 @@ function createCFDetailMotion(options){
   root.addEventListener('click',mediaVisibility);
 })();
 
+</script>
+<script id="cf-step-scroll">
+/* ================ CF journey: one scroll gesture = one part ================
+   #cfJourney is a scroll-driven scene: CSS scroll timelines (or the
+   compatibility path in cf-story-interactions) derive every frame from the
+   page's scroll position. Pure scrubbing tied each pixel of scrolling to the
+   animation, so a slow scroll left the scene half-way between states for a
+   long time. Since Dec 2026 each scroll gesture inside the journey plays the
+   built animation through exactly ONE part, at a fixed pace:
+
+     S0 opening -> S1 question -> S2 three photos -> S3 ch.01 ... S7 ch.05
+
+   One gesture is one wheel burst (ticks closer than GAP_MS), one trackpad
+   swipe INCLUDING its inertia tail, one key press (a held key counts once), or
+   one touch swipe (it plays when the finger lifts). Further gestures during a
+   step queue further parts and are never dropped (past either end each one
+   carries the page further out); the opposite direction turns the step around.
+   Whether a gesture is ours is decided before anything is prevented: one that
+   carries on leaving the journey, or backs out of an entry, stays native.
+   Leaving is native at both ends: up at the opening, down at the runway end.
+   Outside the journey scrolling is left alone, except that a gesture starting
+   just above it docks onto the opening, one that would carry the page back up
+   across the runway's end (or is made while the pinned scene is still on
+   screen below it) returns to the last part, and a scroll the visitor makes
+   that stops half-way through a change settles onto a part. Wheel and keys
+   never dock from further below: the scene is off-screen there, and the
+   return would yank the page up by about a viewport.
+
+   One writer at a time: while someone else's smooth scroll runs (a nav or
+   timeline glide, a #cfStory link), or our own once handed to the browser, a
+   gesture is held and remembered, then planned from where that scroll lands.
+
+   A step jumps across held stretches and eases across the moving one. The
+   scene only changes inside MOVES[k] (from the keyframes in
+   cf-program-entrance-styles / cf-journey-styles and the node, wire and flame
+   timings in cf-story-interactions); everywhere else on the runway it is held
+   still. Jumping across held stretches is invisible, and it is what lets the
+   whole duration go to visible movement - a plain tween between the stops
+   would show nothing at all for the first ~40% of every step.
+   ⚠️ If a keyframe window or the stops/holds/ends arrays in
+   cf-story-interactions change, re-derive STOPS and MOVES.
+
+   This script only moves the window. The journey controller keeps deriving
+   chapter text, timeline, media and announcements-on-click from the real
+   scroll position, and the journey's own classes say when to stand down
+   (is-static: reduced motion or a short screen), so no coordination is needed.
+
+   Gestures are taken over with preventDefault from their first event.
+   ⚠️ html.cf-step-lock (overflow:hidden) is only a brake for wheel streams the
+   browser will not let us cancel, and it can never strand the page: every step
+   finishes from its own setTimeout even when requestAnimationFrame is starved
+   (background tabs), and the lock can never outlive LOCK_MAX_MS. Any internal
+   error stands the whole feature down for the rest of the page view.
+   Tests: work/cf-step-scroll-2026-12-01/ (run-tests.py, real-input.py). */
+(function(){
+  'use strict';
+  var root=document.getElementById('cfJourney'),pin=root&&root.querySelector('.cf-j-pin');
+  if(!pin||!window.requestAnimationFrame||!window.performance||!window.addEventListener)return;
+  var html=document.documentElement,section=root.closest('section')||root;
+  var after=document.getElementById('cfJourneyAppendix'),panel=document.getElementById('cfStory'),lightbox=document.getElementById('lightbox');
+  // Resting journey progress of each part, S0..S7 (screenshots in the work folder).
+  // S2 sits just below .178: the photo labels peak at .178 and are gone by .18.
+  // S7 rests at the runway end: .90-1.0 is one held frame, and from the end the
+  // next downward scroll moves the page at once instead of crossing 440 px of nothing.
+  var STOPS=[0,.09,.1776,.30,.44,.60,.76,1];
+  // The stretch of runway where the scene actually moves between part k and k+1.
+  var MOVES=[[0,.072],[.102,.1776],[.1776,.30],[.34,.42],[.50,.58],[.66,.74],[.82,.90]];
+  var STEP_MS=[1000,1050,1300,900,900,900,900]; // per step, either direction
+  var GAP_MS=200;         // a wheel stream quieter than this has ended
+  var WHEEL_MIN=8;        // px a wheel gesture must add up to before it plays a part at once
+  var WHEEL_END_MIN=3;    // ...or by the time it ends (GAP_MS quiet): a slow 4 px mouse notch plays, a stray 1-2 px event does nothing
+  var SWIPE_PX=28;        // finger travel that counts as one touch swipe
+  var QUEUE_MAX=6,LOCK_MAX_MS=4000;
+  var TOL_PX=12;          // within this many px of a part counts as on it (lazy images and scroll anchoring move the runway a few px)
+  var ENTRY_MERGE_PX=48;  // this close above the opening, a gesture from rest plays S0->S1 directly
+  var DOCK=.35;           // a wheel/key gesture that starts this many viewport-heights above the journey docks onto it (never from below)
+  var SETTLE_QUIET_MS=180,SETTLE_INPUT_MS=4000,SETTLE_BACK=.12,FIGHT_PX=24,LEAVE_VH=.6;
+  var SUSTAIN_MS=250;     // input still going this long after a part lands (a wheel kept rolling, a key held) plays the next part
+  var WHEEL_IDLE_MS=560;  // Chromium keeps a mouse-wheel sequence latched for ~500 ms: no settling inside that window
+  // Steps are animated from requestAnimationFrame. On a busy phone (the neural
+  // background can hold the main thread to 8-20 fps) that would visibly stutter,
+  // so after a few slow frames the rest of the moving stretch is handed to the
+  // browser's own smooth scroll, which runs off the main thread.
+  var SLOW_FRAME_MS=45,SLOW_FRAMES=3;
+  var anim=null,queued=0,raf=0,net=0,lockNet=0,releaseTimer=0,settleTimer=0,lastSet=0,listening=false,failed=false;
+  var probe=null,inset=0,lastUser=-1e9,pointerHeld=false,lastY=0,moveDir=0,cal=0,travelStale=false;
+  var lastLand=-1e9,misses=0,pendTimer=0;
+  // Someone else's smooth scroll in flight, and the direction a gesture asked for meanwhile.
+  var gliding=false,glideMoved=0,glideTimer=0,deferDir=0;
+  var wheel={last:-1e9,start:0,dir:0,peak:0,peakT:0,hist:[],rise:0,rev:0,dec:0,owned:false,inner:false,momentum:false,decayed:false,acc:0,pending:null};
+  var touch=null,held={key:'',owned:false};
+
+  function now(){return performance.now();}
+  function clamp(v,a,b){return v<a?a:v>b?b:v;}
+  // Cubic Hermite, start slope .6, end slope 0: visibly moving within ~2 frames, firm soft landing.
+  function ease(t){return t*(.6+t*(1.8-1.4*t));}
+  function refreshInset(){inset=parseFloat(getComputedStyle(pin).top)||0;}
+  // Another feature has locked page scrolling (the gallery lightbox): leave the page alone.
+  function otherLock(){
+    return document.body.style.overflow==='hidden'||html.style.overflow==='hidden'||!!(lightbox&&lightbox.classList.contains('open'));
+  }
+  function active(){
+    return listening&&!failed&&root.classList.contains('is-enhanced')&&!root.classList.contains('is-static')&&
+      !html.classList.contains('intro-lock')&&!document.hidden&&!document.querySelector('dialog[open]')&&!otherLock()&&
+      !(window.visualViewport&&window.visualViewport.scale>1.01);   // pinch-zoomed: let people pan freely
+  }
+  // In native mode the scene follows the browser's own view timeline. On phones
+  // its length can differ from the JS runway by the collapsing toolbar (the
+  // timeline is measured against the live scrollport, the pin against 100svh),
+  // which would shift every landing. Read the browser's progress and use its length.
+  // ⚠️ Read it only at rest: during a move, and right after a script or smooth
+  // scroll, the timeline can trail the scroll position by a frame, and one such
+  // reading landed chapter 01 ~60 px off. Moves reuse the ratio measured at rest.
+  function timelineTravel(y,start,fallback,cached){
+    if(!panel||!panel.getAnimations||!root.classList.contains('is-native'))return fallback;
+    if(cached||anim||travelStale||gliding)return cal?fallback*cal:fallback;   // someone else's glide is not rest either
+    if(!probe||probe.playState==='idle'){
+      probe=null;var list=panel.getAnimations();
+      for(var i=0;i<list.length;i++)if(list[i].animationName==='cfj-world-in'){probe=list[i];break;}
+      if(!probe)return fallback;
+    }
+    var p=probe.effect&&probe.effect.getComputedTiming().progress;
+    if(typeof p==='number'&&p>.02&&p<.98){var c=(y-start)/p;if(c>0&&Math.abs(c-fallback)<.05*fallback){cal=c/fallback;return c;}}
+    return cal?fallback*cal:fallback;
+  }
+  // Live geometry every time (one rect read): lazy images above the journey shift it after load.
+  function geo(cached){
+    var y=window.scrollY||window.pageYOffset||0,start=y+root.getBoundingClientRect().top-inset;
+    var travel=timelineTravel(y,start,Math.max(1,root.offsetHeight-pin.offsetHeight),cached);
+    var maxY=Math.max(0,html.scrollHeight-window.innerHeight);
+    var exitY=after?y+after.getBoundingClientRect().top-inset:start+travel+pin.offsetHeight;
+    exitY=Math.max(start+travel,Math.min(exitY,maxY));
+    return{y:y,start:start,travel:travel,p:(y-start)/travel,exitP:(exitY-start)/travel,exitY:exitY,tol:TOL_PX/travel,vh:window.innerHeight};
+  }
+  function yAt(g,p){return Math.round(g.start+p*g.travel);}
+  function scrollToY(y){
+    lastSet=y;window.scrollTo(0,y);
+    if(!travelStale){travelStale=true;requestAnimationFrame(function(){travelStale=false;});}
+  }
+  // Which part p rests on (its held stretch counts as the part) or which moving stretch it is in.
+  function locate(g){
+    var p=g.p,t=g.tol;
+    if(p<-t)return{zone:'above'};
+    if(p>g.exitP+t)return{zone:'far'};
+    if(p>1+t)return{zone:'below'};
+    for(var k=0;k<8;k++){
+      var lo=k?MOVES[k-1][1]:0,hi=k<7?MOVES[k][0]:1;
+      if(p>=lo-t&&p<=hi+t)return{zone:'in',at:k};
+      if(k<7&&p<MOVES[k][1]-t)return{zone:'in',between:k};   // not within the next part's tolerance
+    }
+    return{zone:'in',at:7};
+  }
+  function stepMove(from,to,p){
+    var i=Math.min(from,to),m=MOVES[i],fwd=to>from,a=fwd?m[0]:m[1],b=fwd?m[1]:m[0];
+    if(fwd?p>a:p<a)a=clamp(p,m[0],m[1]);   // already part-way through the moving stretch
+    else if(i===0&&fwd&&p<0)a=p;            // a few px above the opening: glide in as part of the step
+    var share=Math.min(1.25,Math.abs(b-a)/(m[1]-m[0]));
+    return{kind:'step',from:from,to:to,dir:fwd?1:-1,a:a,b:b,end:STOPS[to],ms:share>0?Math.max(260,STEP_MS[i]*share):0};
+  }
+  function edgeMove(kind,g,from,to,end){
+    var px=Math.abs(to-from)*g.travel;
+    return{kind:kind,dir:to>from?1:-1,a:from,b:to,end:end,ms:px<1?0:clamp(250+px*.8,300,800)};
+  }
+  // The move one gesture makes from where the page is now, or null to stay native.
+  function plan(g,dir){
+    var L=locate(g);
+    if(L.zone==='below')return dir<0?edgeMove('return',g,g.p,1,1):null;
+    if(L.zone!=='in')return null;
+    if(L.at!==undefined){
+      var k=L.at;
+      if(dir>0){
+        if(k<7)return stepMove(k,k+1,g.p);
+        // At the runway end scrolling on is native; earlier in the held span (the Future
+        // button lands at .94) carry the page past the identical frames instead.
+        return g.p>=1-g.tol?null:edgeMove('exit',g,1,g.exitP,g.exitP);
+      }
+      return k>0?stepMove(k,k-1,g.p):null;
+    }
+    return dir>0?stepMove(L.between,L.between+1,g.p):stepMove(L.between+1,L.between,g.p);
+  }
+  // A gesture that starts (fresh, within the dock zone above) or carries (dy) the page into the journey from outside it.
+  function entry(g,dir,dy,fresh,dock){
+    var reach=(fresh?dock:0)*g.vh;
+    if(dir>0&&g.p<-g.tol){
+      if(fresh&&g.start-g.y<=ENTRY_MERGE_PX)return stepMove(0,1,g.p);   // e.g. a #cf-research link lands 22 px short
+      if(g.y+dy>=g.start-TOL_PX||g.start-g.y<=reach)return edgeMove('enter',g,g.p,0,0);
+    }
+    // From below only a gesture that would carry the page back across the exit point: no dock
+    // (the pinned scene is off-screen there, and the return would yank the page up a viewport).
+    if(dir<0&&g.p>g.exitP+g.tol&&g.y+dy<=g.exitY+TOL_PX)return edgeMove('return',g,g.p,1,1);
+    return null;
+  }
+  function find(dir,dy,fresh,dock){var g=geo(),m=fresh?plan(g,dir):null;return m||entry(g,dir,dy,fresh,dock);}
+  // What a new gesture during a move lets go of (native), decided BEFORE anything is
+  // prevented, so nothing is ever prevented and then dropped: carrying on an exit or a
+  // leave, backing out of an entry or a leave, reversing S0->S1 while still above the opening.
+  function letGo(dir){
+    var m=anim;if(!m||(m.settle&&dir===m.dir))return false;
+    if(dir===m.dir)return m.kind==='exit'||m.kind==='leave';
+    return m.kind==='step'?m.from===0&&geo().p<0:m.kind==='enter'||m.kind==='leave';
+  }
+  // A new gesture while a move plays: queue it, turn around, or let go. Returns
+  // {move} (move may be null: owned, nothing new to start) or null (left native).
+  function redirect(dir){
+    var m=anim;
+    // A gesture during an automatic settle adopts it: the settle already goes to the next part that way.
+    if(m.settle&&dir===m.dir){m.settle=false;return{move:null};}
+    if(letGo(dir)){stop();release();return null;}           // stop our glide: native scrolling carries on
+    if(dir===m.dir){deferDir=0;if(queued<QUEUE_MAX)queued++;return{move:null};}
+    queued=0;
+    // One writer at a time: a reversal during our smooth-scroll hand-off waits for it to land.
+    if(m.smooth){deferDir=dir;return{move:null};}
+    var g=geo();
+    if(m.kind==='step')return{move:stepMove(m.to,m.from,g.p)};   // turn around
+    return{move:m.kind==='exit'?edgeMove('return',g,g.p,1,1):edgeMove('exit',g,g.p,g.exitP,g.exitP)};
+  }
+
+  function scrollYNow(){return window.scrollY||window.pageYOffset||0;}
+  function run(m){
+    // One writer at a time: never start a move inside someone else's smooth scroll.
+    // Remember the latest intent instead; glideEnd() plans it from where the glide lands.
+    if(gliding){deferDir=m.dir;return;}
+    stop(true);
+    var g=geo();
+    if(!m.ms){scrollToY(yAt(g,m.end));lastLand=now();finished(m);return;}
+    anim=m;m.t0=m.tf=now();m.slow=0;m.y0=scrollYNow();
+    if(m.brake)lock();
+    scrollToY(yAt(g,m.a));
+    raf=requestAnimationFrame(frame);
+    // rAF is starved in background tabs: the move must still finish.
+    net=setTimeout(function(){if(anim===m)land(m);},m.ms+400);
+  }
+  // The browser ignored our scrolling altogether (a WebKit bug with sticky elements
+  // has done this): after two such moves, stop taking gestures over for this page
+  // view rather than keep eating them.
+  function noProgress(m){return Math.abs(scrollYNow()-m.y0)<3&&++misses>=2;}
+  function land(m){
+    stop(true);var y=yAt(geo(true),m.end);scrollToY(y);
+    if(Math.abs(scrollYNow()-y)>3){if(noProgress(m)){failOpen();return;}}else misses=0;
+    lastLand=now();finished(m);
+  }
+  function frame(){
+    raf=0;travelStale=false;var m=anim;if(!m||m.smooth)return;
+    try{
+      var y=scrollYNow(),t0=now();
+      // Something else moved the page (a stream we could not cancel, find-in-page, a
+      // script): yield rather than fight it. An attributed settle tidies up afterwards.
+      if(!m.brake&&Math.abs(y-lastSet)>FIGHT_PX){if(noProgress(m)){failOpen();return;}stop();releaseSoon();oweSettle();return;}
+      var t=Math.min(1,(t0-m.t0)/m.ms),g=geo();
+      if(t>=1){land(m);return;}
+      if(t0-m.tf>SLOW_FRAME_MS)m.slow++;
+      m.tf=t0;
+      if(m.slow>=SLOW_FRAMES&&t<.7){glideRest(m,g);return;}
+      scrollToY(yAt(g,m.a+(m.b-m.a)*ease(t)));
+      raf=requestAnimationFrame(frame);
+    }catch(err){failOpen();}
+  }
+  // Slow main thread: let the browser animate from here to the end of the moving
+  // stretch (compositor smooth scroll), then land on the part.
+  function glideRest(m,g){
+    var to=yAt(g,m.b),done=false,since=now();
+    m.smooth=true;lastSet=to;
+    // From here the browser is the one writer. Landing while its smooth scroll still runs gets the
+    // rest of that scroll added on top (Chromium), so the per-step net becomes a generous deadline.
+    if(net){clearTimeout(net);net=setTimeout(function(){if(anim===m)end();},2500);}
+    function end(){
+      if(done)return;done=true;window.removeEventListener('scrollend',end);clearInterval(poll);
+      if(anim===m)land(m);else oweSettle();   // stopped meanwhile: never leave the page mid-stretch
+    }
+    // scrollend where supported (a busy main thread can see the position stand still mid-scroll);
+    // otherwise arrival, or a position that has stopped changing.
+    var last=-1,still=0,poll=setInterval(function(){
+      var y=window.scrollY||window.pageYOffset||0;
+      still=Math.abs(y-last)<1?still+1:0;last=y;
+      if(anim!==m||Math.abs(y-to)<2||(!('onscrollend' in window)&&still>=2&&now()-since>350))end();
+    },60);
+    window.addEventListener('scrollend',end);
+    window.scrollTo({top:to,left:0,behavior:'smooth'});
+  }
+  // keepQueue only when a queued part is about to start; any other stop forgets the queue and a held reversal.
+  function stop(keepQueue){if(raf){cancelAnimationFrame(raf);raf=0;}if(net){clearTimeout(net);net=0;}anim=null;if(!keepQueue){queued=0;deferDir=0;}}
+  function finished(m){
+    if(m.kind==='step')announce(m.to);else if(m.kind==='return')announce(7);else if(m.kind==='enter')announce(0);
+    var g,n;
+    // A reversal held during our smooth-scroll hand-off (it replaced the queue): plan it from here.
+    if(deferDir){
+      var dir=deferDir;deferDir=0;queued=0;g=geo();n=plan(g,dir)||pastEnd(g,dir,1);
+      if(n){n.brake=m.brake;run(n);}else releaseSoon();
+      return;
+    }
+    if(queued>0&&m.kind!=='exit'&&m.kind!=='leave'){
+      queued--;g=geo();n=plan(g,m.dir)||pastEnd(g,m.dir,queued+1);
+      if(n){if(n.kind==='leave')queued=0;else if(n.kind==='step')n.ms*=queued>0?.5:.65;n.brake=m.brake;run(n);return;}
+      queued=0;release();return;
+    }
+    queued=0;releaseSoon();
+  }
+  // Gestures past either end leave the journey, each one LEAVE_VH further: never swallowed.
+  function pastEnd(g,dir,count){
+    if(dir<0?locate(g).at!==0:g.p<1-g.tol)return null;
+    var to=clamp(g.p+dir*count*LEAVE_VH*g.vh/g.travel,-g.start/g.travel,(Math.max(0,html.scrollHeight-window.innerHeight)-g.start)/g.travel);
+    return edgeMove('leave',g,g.p,to,to);
+  }
+  function textOf(el){return el?[].map.call(el.childNodes,function(n){return n.textContent;}).join(' ').replace(/\s+/g,' ').trim():'';}
+  function announce(k){
+    var live=document.getElementById('cfJourneyAnnouncement');if(!live)return;
+    var text=k===1?textOf(root.querySelector('.cine-world-copy h3')):k===2?textOf(root.querySelector('.cine-final-copy h3')):'';
+    if(k>=3){var b=root.querySelector('[data-cfj-stop="'+(k-2)+'"]');text=b?b.getAttribute('aria-label'):'';}
+    live.textContent=text||'A closer look';
+  }
+
+  // The page lock is a brake, not the normal path: an owned gesture is held by
+  // preventDefault alone. Only a wheel stream the browser will not let us cancel
+  // (Chromium latches a sequence that began outside the journey) needs it.
+  function lock(){
+    if(html.classList.contains('cf-step-lock'))return;
+    html.classList.add('cf-step-lock');
+    lockNet=setTimeout(release,LOCK_MAX_MS);   // never strands the page
+  }
+  function release(){
+    if(releaseTimer){clearTimeout(releaseTimer);releaseTimer=0;}
+    if(lockNet){clearTimeout(lockNet);lockNet=0;}
+    html.classList.remove('cf-step-lock');
+  }
+  // Unlock once the move has ended AND the braked stream has gone quiet.
+  function releaseSoon(){
+    if(anim||!html.classList.contains('cf-step-lock'))return;
+    if(releaseTimer){clearTimeout(releaseTimer);releaseTimer=0;}
+    var wait=GAP_MS-(now()-wheel.last);
+    if(wait>0)releaseTimer=setTimeout(releaseSoon,wait+16);else release();
+  }
+  // Any internal error: stop, unlock, detach, and never prevent anything again on this page view.
+  function failOpen(){failed=true;try{stop();release();listen(false);}catch(e){}}
+  function guard(fn){return function(e){if(failed)return;try{fn(e);}catch(err){failOpen();}};}
+
+  // One physical gesture: a quiet gap, a sustained change of direction, or a fresh
+  // swipe rising out of a decayed inertia tail starts a new one. Where the browser
+  // reports WheelEvent.momentum, an OS inertia event never starts a gesture and the
+  // first finger event after inertia always does.
+  function segment(size,dir,t,momentum){
+    var w=wheel,fresh=t-w.last>GAP_MS;
+    if(!fresh&&dir!==w.dir){
+      // a reversal inside a stream counts only once it adds up (lift-off wobbles are 1-2 px)
+      w.rev+=size;w.last=t;
+      if(w.rev<WHEEL_MIN)return 'wobble';
+      fresh=true;
+    }else w.rev=0;
+    if(!fresh&&momentum===true){w.last=t;w.momentum=true;w.hist.push(size);if(w.hist.length>8)w.hist.shift();return false;}
+    if(!fresh&&momentum===false&&w.momentum)fresh=true;
+    // Only once the stream has peaked and decayed into a tail; a rise must hold for two events.
+    if(!fresh&&momentum===undefined&&w.decayed&&w.hist.length>=4){
+      var low=Math.min.apply(null,w.hist.slice(-5));
+      if(size>=10&&size>=3*low){if(++w.rise>=2)fresh=true;}else w.rise=0;
+    }
+    if(fresh){w.start=t;w.peak=0;w.peakT=t;w.hist=[];w.dir=dir;w.decayed=false;w.rise=0;w.rev=0;w.dec=0;}
+    w.momentum=momentum===true;w.last=t;
+    w.dec=w.hist.length&&size<=w.hist[w.hist.length-1]?w.dec+1:0;   // inertia tails fall steadily; fingers do not
+    if(size>w.peak){w.peak=size;w.peakT=t;}
+    w.hist.push(size);if(w.hist.length>8)w.hist.shift();
+    if(!w.decayed&&w.peak>=20&&t-w.peakT>=100&&w.dec>=4&&size<=.35*w.peak)w.decayed=true;
+    return fresh;
+  }
+  // An inner scroll area (e.g. a phone chapter panel) that can still scroll that way keeps the gesture.
+  function innerScroll(el,dir){
+    for(;el&&el.nodeType===1&&el!==document.body&&el!==html;el=el.parentElement){
+      if(el.scrollHeight>el.clientHeight+1){
+        var oy=getComputedStyle(el).overflowY;
+        if((oy==='auto'||oy==='scroll')&&(dir>0?el.scrollTop+el.clientHeight<el.scrollHeight-1:el.scrollTop>0))return true;
+      }
+    }
+    return false;
+  }
+  // Play what an owned wheel gesture asked for, once it has some size.
+  function fireWheel(dir,dy,brake){
+    var w=wheel,d;
+    w.pending=null;if(pendTimer){clearTimeout(pendTimer);pendTimer=0;}
+    if(anim)d=redirect(dir);else{var m=find(dir,dy,true,DOCK);d=m?{move:m}:null;}
+    if(!d){w.owned=false;release();return;}
+    if(d.move){d.move.brake=brake;run(d.move);}
+  }
+  // An owned gesture still short of WHEEL_MIN plays once it has ended (GAP_MS quiet), if it
+  // added up to WHEEL_END_MIN: slow small mouse notches (4 px, 400 ms apart) are gestures too.
+  function armPending(){if(pendTimer)clearTimeout(pendTimer);pendTimer=setTimeout(guard(pendingEnded),GAP_MS);}
+  function pendingEnded(){
+    if(pendTimer){clearTimeout(pendTimer);pendTimer=0;}
+    var w=wheel,p=w.pending;if(!p)return;
+    if(w.acc>=WHEEL_END_MIN&&active())fireWheel(p.dir,p.dy,p.brake);else{w.pending=null;releaseSoon();}
+  }
+  function onWheel(e){
+    if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey)return;   // someone else's / zoom / pinch / sideways
+    var f=e.deltaMode===1?40:e.deltaMode===2?window.innerHeight:1,dy=e.deltaY*f,dx=e.deltaX*f;
+    if(!dy||Math.abs(dx)>Math.abs(dy))return;         // sideways intent
+    // Gaps are timed on the event's own timestamp (input time), so a busy main thread
+    // that delivers a tail late does not split one swipe into two gestures.
+    var t=e.timeStamp>0&&e.timeStamp<1e10?e.timeStamp:now(),dir=dy>0?1:-1,size=Math.abs(dy),w=wheel;
+    var mom=typeof e.momentum==='boolean'?e.momentum:undefined;
+    var seg=segment(size,dir,t,mom),fresh=seg===true;
+    lastUser=now();
+    if(!active()){w.owned=false;w.pending=null;return;}
+    if(seg==='wobble'){if(w.owned){if(e.cancelable)e.preventDefault();else lock();}return;}
+    if(fresh){if(w.pending)pendingEnded();w.owned=false;w.pending=null;w.acc=0;w.inner=innerScroll(e.target,dir);}
+    if(w.inner)return;
+    if(!fresh&&w.owned){
+      if(e.cancelable)e.preventDefault();else{lock();releaseSoon();}
+      if(w.pending){w.acc+=size;if(w.acc>=WHEEL_MIN)fireWheel(dir,dy,!e.cancelable);else armPending();}
+      // Still rolling after the part has landed (a wheel kept turning): play the next part
+      // rather than swallow the input. Inertia never does: it is flagged by the browser, or it
+      // has fallen below .6 of the gesture's peak (a mouse wheel rolls at its peak; a tail,
+      // even one with a coalesced bump or flagged momentum:false, decays below it).
+      else if(!anim&&dir===w.dir&&mom!==true&&size>=.6*w.peak&&now()-lastLand>=SUSTAIN_MS)fireWheel(dir,dy,!e.cancelable);
+      return;
+    }
+    if(fresh){
+      // Ownership is decided on the gesture's first event (the only one every engine lets us
+      // cancel), before anything is prevented; the part plays once it adds up to WHEEL_MIN.
+      if(anim?letGo(dir):!find(dir,dy,true,DOCK)){
+        if(anim){stop();release();}else if(html.classList.contains('cf-step-lock'))release();   // let go: native carries on
+        return;
+      }
+      w.owned=true;w.acc=size;
+      if(e.cancelable)e.preventDefault();else lock();   // could not cancel it: brake the stream instead
+      if(size>=WHEEL_MIN||e.deltaMode)fireWheel(dir,dy,!e.cancelable);else{w.pending={dir:dir,dy:dy,brake:!e.cancelable};armPending();}
+      return;
+    }
+    // A native stream (it began outside the journey) about to carry the page in: take it over.
+    var m=find(dir,dy,false,0);
+    if(!m)return;
+    w.owned=true;
+    if(e.cancelable)e.preventDefault();else lock();
+    m.brake=!e.cancelable;run(m);
+  }
+  // Keys a timeline stop handles itself (it glides to a chapter); everything else is ours.
+  var STOP_KEYS=/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Up|Down|Left|Right|Home|End|Enter| |Spacebar)$/;
+  function busyKeyTarget(el,space){
+    if(!el||el===document.body||el===html)return false;
+    if(el.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))return true;
+    // Space activates buttons and media; on links and plain content it only scrolls.
+    return space&&!!(el.closest&&el.closest('button,summary,video,audio,[role="button"]'));
+  }
+  function onKey(e){
+    if(!listening)return;
+    var k=e.key,onStop=e.target&&e.target.closest&&e.target.closest('[data-cfj-stop]');
+    if(onStop&&STOP_KEYS.test(k)){beginGlide();return;}
+    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+    var dir=0,page=false;
+    if(k==='ArrowDown'||k==='Down')dir=1;else if(k==='ArrowUp'||k==='Up')dir=-1;
+    else if(k==='PageDown'){dir=1;page=true;}else if(k==='PageUp'){dir=-1;page=true;}
+    else if(k===' '||k==='Spacebar'){dir=e.shiftKey?-1:1;page=true;}
+    if(!dir)return;
+    if(!active()||busyKeyTarget(e.target,k===' '||k==='Spacebar')){held={key:'',owned:false};return;}
+    lastUser=now();
+    var dy=dir*(page?window.innerHeight*.85:40);
+    if(e.repeat&&held.key===k){
+      // A held key walks part by part. Each repeat is decided before it is prevented: once
+      // nothing is left to play (S7 going down) it is let go at once, never swallowed.
+      if(held.owned){
+        if(anim||now()-lastLand<SUSTAIN_MS){e.preventDefault();return;}
+        var n=find(dir,dy,true,0);
+        if(n){e.preventDefault();run(n);}else held.owned=false;
+        return;
+      }
+      // Not ours: taken over like a fresh press as soon as it reaches the dock zone or the
+      // runway (a held key's native scroll can jump any narrower catch at the edge).
+      var c=anim?null:find(dir,dy,true,DOCK);
+      if(c){held.owned=true;e.preventDefault();run(c);}
+      return;
+    }
+    var d;
+    if(anim)d=redirect(dir);else{var m=find(dir,dy,true,DOCK);d=m?{move:m}:null;}
+    held={key:k,owned:!!d};
+    if(!d)return;
+    e.preventDefault();if(d.move)run(d.move);
+  }
+  function onKeyUp(e){if(e.key===held.key)held={key:'',owned:false};}
+  function onTouchStart(e){
+    touch=null;lastUser=now();if(!listening||e.touches.length!==1)return;
+    var p=e.touches[0];touch={x:p.clientX,y:p.clientY,target:e.target,decided:false,owned:false,via:false,dy:0};
+  }
+  // Outside the runway a touch is ours only a few px short of the opening, or where the
+  // pinned scene is still on screen below it (plan's 'below' zone); everywhere else
+  // nudges stay native and a fling that runs in is settled afterwards. During a move it is
+  // ours unless it carries on (or backs out of) leaving the journey.
+  function touchOwns(dir){
+    if(anim)return !letGo(dir);
+    var g=geo();
+    if(plan(g,dir))return true;
+    return dir>0&&g.p<-g.tol&&g.start-g.y<=ENTRY_MERGE_PX;
+  }
+  function onTouchMove(e){
+    var s=touch;if(!s||e.defaultPrevented)return;
+    if(e.touches.length!==1){touch=null;return;}              // pinch stays native
+    var p=e.touches[0],dy=s.y-p.clientY,dx=s.x-p.clientX;   // finger up = positive = page down
+    lastUser=now();
+    if(!s.decided){
+      if(Math.abs(dy)<6&&Math.abs(dx)<6)return;
+      s.decided=true;
+      // sideways only when clearly sideways: the first samples of a thumb arc are diagonal
+      if(!e.cancelable||!active()||Math.abs(dx)>2*Math.abs(dy)||innerScroll(s.target,dy>0?1:-1))return;
+      s.via=!!anim;s.owned=touchOwns(dy>0?1:-1);
+      if(anim&&!s.owned){stop();release();}            // let go: stop our glide, native scrolling carries on
+    }
+    if(!s.owned)return;
+    if(e.cancelable)e.preventDefault();
+    s.dy=dy;
+  }
+  // The step starts when the finger lifts: iOS Safari undoes script scrolling
+  // while a finger is still down (the next touchmove resets it).
+  function onTouchEnd(){
+    var s=touch;touch=null;lastUser=now();if(!s||!s.owned)return;
+    if(Math.abs(s.dy||0)>=SWIPE_PX&&active()){
+      var dir=s.dy>0?1:-1,d;
+      if(anim)d=redirect(dir);else{var m=find(dir,s.dy,true,0);d=m?{move:m}:null;}
+      // Owned only because a move was running, and nothing is left to play: the swipe was
+      // still the visitor's scroll, so it glides its own distance that way (never swallowed).
+      if(!d&&s.via){var g=geo(),to=g.p+s.dy/g.travel;d={move:edgeMove('leave',g,g.p,to,to)};}
+      if(d&&d.move)run(d.move);
+    }
+  }
+
+  // A scroll the visitor caused natively (a fling that began outside the journey,
+  // a scrollbar drag) and that stops inside a moving stretch settles on a part:
+  // in its direction of travel, or back if it had barely started. Scrolls the
+  // visitor did not make (find-in-page, screen readers, restore on reload, nav
+  // glides) are never moved, and nothing settles while a pointer is still down (its
+  // release checks again: settleAgain).
+  function settle(){
+    settleTimer=0;
+    if(anim||!active()||touch||pointerHeld||now()-lastUser>SETTLE_INPUT_MS||gliding)return;
+    var idle=now()-wheel.last;
+    if(idle<WHEEL_IDLE_MS){settleTimer=setTimeout(guard(settle),WHEEL_IDLE_MS-idle+10);return;}
+    var g=geo(),L=locate(g);if(L.zone!=='in'||L.between===undefined)return;
+    var k=L.between,m=MOVES[k],f=(g.p-m[0])/(m[1]-m[0]),fwd=moveDir>=0?(f>=SETTLE_BACK):(f>1-SETTLE_BACK);
+    var s=fwd?stepMove(k,k+1,g.p):stepMove(k+1,k,g.p);s.settle=true;
+    run(s);
+  }
+  function onScroll(){
+    var y=window.scrollY||window.pageYOffset||0;
+    if(y!==lastY){moveDir=y>lastY?1:-1;lastY=y;}
+    var r=root.getBoundingClientRect(),vh=window.innerHeight;
+    listen(r.bottom>-vh&&r.top<2*vh);                // works even where IntersectionObserver is lazy
+    // A nav-link or timeline glide is in flight: leave it alone until it ends (scrollend, or 300 ms still).
+    if(gliding){glideMoved++;armGlideEnd(300);return;}
+    if(anim||!listening)return;
+    if(settleTimer){clearTimeout(settleTimer);settleTimer=0;}
+    settleTimer=setTimeout(guard(settle),SETTLE_QUIET_MS);
+  }
+  // Someone else's smooth scroll (nav link, timeline stop, #cfStory link) owns the page now.
+  function beginGlide(){stop();queued=0;release();gliding=true;glideMoved=0;armGlideEnd(600);if(settleTimer){clearTimeout(settleTimer);settleTimer=0;}}
+  function armGlideEnd(ms){if(glideTimer)clearTimeout(glideTimer);glideTimer=setTimeout(guard(glideEnd),ms);}
+  // It has ended (scrollend, or 300 ms still; 600 ms if it never moved): play what was asked for
+  // meanwhile, planned from where it landed, and never leave the page inside a moving stretch.
+  function glideEnd(){
+    if(glideTimer){clearTimeout(glideTimer);glideTimer=0;}
+    if(!gliding)return;
+    gliding=false;
+    // Right after a smooth scroll the browser timeline can trail by a frame: plan on the calibrated runway.
+    travelStale=true;requestAnimationFrame(function(){travelStale=false;});
+    var dir=deferDir,m=null;deferDir=0;
+    if(dir&&!anim&&active())m=find(dir,0,true,DOCK);
+    if(m){run(m);return;}
+    release();oweSettle();
+  }
+  // Backstop: a move that yielded or a glide that ended never leaves the page inside a moving
+  // stretch. The settle is attributed (as if the visitor had just scrolled) and waits for quiet.
+  function oweSettle(){lastUser=now();if(settleTimer)clearTimeout(settleTimer);settleTimer=setTimeout(guard(settle),SETTLE_QUIET_MS);}
+  // A native scroll released with the pointer or finger held still had its quiet time while held
+  // (settle waits for the release): check again on the release.
+  function rearmSettle(){
+    if(anim||!listening)return;
+    var L=locate(geo());
+    if(L.zone==='in'&&L.between!==undefined){if(settleTimer)clearTimeout(settleTimer);settleTimer=setTimeout(guard(settle),SETTLE_QUIET_MS);}
+  }
+  function onClick(e){
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)return;   // opens elsewhere: no glide here
+    var t=e.target,a=t&&t.closest&&t.closest('a[href^="#"],[data-cfj-stop]');
+    if(!a)return;
+    if(a.hasAttribute('data-cfj-stop')){beginGlide();return;}
+    var id=a.getAttribute('href').slice(1);
+    if(id&&document.getElementById(id))beginGlide();
+  }
+  function listen(on){
+    on=on&&!failed;
+    if(on===listening)return;listening=on;
+    if(on)refreshInset();
+    // Non-passive only while the journey is near: elsewhere wheel scrolling stays on the compositor.
+    window[on?'addEventListener':'removeEventListener']('wheel',onWheelGuarded,{passive:false});
+    // A leave of several gestures carries the journey out of range: let an outgoing move finish.
+    if(!on){if(!anim||(anim.kind!=='leave'&&anim.kind!=='exit'))stop();queued=0;release();touch=null;held={key:'',owned:false};}
+  }
+  var onWheelGuarded=guard(onWheel);
+  window.addEventListener('keydown',guard(onKey));
+  window.addEventListener('keyup',onKeyUp);
+  // Touch is registered once, on the CF section only: touches elsewhere stay on the
+  // compositor, and iOS handles listeners added during a gesture unreliably.
+  section.addEventListener('touchstart',guard(onTouchStart),{passive:true});
+  section.addEventListener('touchmove',guard(onTouchMove),{passive:false});
+  section.addEventListener('touchend',guard(onTouchEnd),{passive:true});
+  section.addEventListener('touchcancel',function(){touch=null;},{passive:true});
+  // Attribution only, never prevented: a phone fling can start above the section, and a
+  // panning touch ends its pointer stream with pointercancel, not pointerup.
+  var settleAgain=guard(rearmSettle);
+  function mark(){lastUser=now();}
+  window.addEventListener('touchstart',mark,{passive:true});
+  window.addEventListener('touchend',function(){mark();settleAgain();},{passive:true});
+  window.addEventListener('pointercancel',mark,{passive:true});
+  document.addEventListener('pointerdown',function(){pointerHeld=true;},{capture:true,passive:true});
+  document.addEventListener('pointerup',function(){pointerHeld=false;lastUser=now();settleAgain();},{capture:true,passive:true});
+  document.addEventListener('pointercancel',function(){pointerHeld=false;settleAgain();},{capture:true,passive:true});
+  window.addEventListener('scroll',guard(onScroll),{passive:true});
+  // scrollend (where supported) ends someone else's glide at once. It must have moved twice
+  // first, so a scrollend left over from an earlier scroll cannot end it early.
+  window.addEventListener('scrollend',guard(function(){if(gliding&&glideMoved>=2)glideEnd();}),{passive:true});
+  window.addEventListener('resize',guard(function(){refreshInset();if(!anim)onScroll();}),{passive:true});
+  // A nav link or timeline stop takes over: never fight its smooth scroll.
+  document.addEventListener('click',onClick,true);
+  document.addEventListener('visibilitychange',function(){
+    if(!document.hidden||!anim)return;var m=anim;stop();try{scrollToY(yAt(geo(),m.end));}catch(e){}queued=0;release();
+  });
+  window.addEventListener('pagehide',release);
+  if(window.IntersectionObserver){
+    new IntersectionObserver(function(list){if(!failed)listen(list[list.length-1].isIntersecting);},{rootMargin:'100% 0px 100% 0px'}).observe(root);
+  }else listen(true);
+})();
 </script>
 <script id="gallery-filter-interactions">
 (function(){
