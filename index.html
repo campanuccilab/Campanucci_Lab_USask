@@ -206,6 +206,8 @@
 
 
 </style>
+
+
 </head>
 <body><!--
 ================================================================================
@@ -257,7 +259,10 @@
     /* lock scrolling for the intro before anything paints, so the page never
        flashes into view ahead of the droplet. Released by section [10]; the
        timeout is a fail-safe in case that script never runs. */
-    if(!reduce){ r.classList.add("intro-lock"); r.classList.add("hero-hold");
+    var skipIntro=!!location.hash;
+    try{skipIntro=skipIntro||localStorage.getItem("campanucci.intro.seen.v1")==="seen";}catch(_){}
+    if(/[?&]intro=replay\b/.test(location.search))skipIntro=false;
+    if(!reduce&&!skipIntro){ r.classList.add("intro-lock"); r.classList.add("hero-hold");
       setTimeout(function(){
         /* Whichever path releases intro-lock must also take the veil down, or
            the veil outlives the lock and eats every click while the page
@@ -2563,6 +2568,283 @@ html.pre-reveal section#cf-research.cf-cinema-active,html.pre-reveal section#cf-
 html.cf-step-lock{overflow:hidden}
 </style>
 
+<style id="cf-compare">
+  #cfJourney[data-cf-beat] #cfJourneyPosition::after { content:'';display:inline-block;width:8px;height:3px;margin:0 13px 2px 23px;background:#75716b;border-radius:4px;box-shadow:-11px 0 #f3d596,11px 0 #75716b }
+  #cfJourney[data-cf-beat="1"] #cfJourneyPosition::after { background:#f3d596 }
+  #cfJourney[data-cf-beat="2"] #cfJourneyPosition::after { background:#f3d596;box-shadow:-11px 0 #f3d596,11px 0 #f3d596 }
+  #cfJourney .cf-actions { min-height:52px;display:grid;place-items:center;position:relative }
+  #cfJourney .cf-mode { display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:10px;background:#101218;border:1px solid #514a40 }
+  #cfJourney .cf-mode button { border-radius:7px;padding:10px 22px;min-height:39px;border:0;background:none;color:#dfdcd7;font:600 14px/1.25 var(--sans);cursor:pointer }
+  #cfJourney .cf-mode button:hover { background:#272a31 }
+  #cfJourney .cf-mode button[aria-pressed="true"] { background:#d6bf98;color:#16171c }
+  #cfJourney .cf-mode button:focus-visible { outline:2px solid #f5d38b;outline-offset:3px }
+  #cfJourney .cf-short-copy { display:none }
+  #cfJourney .cfj-node:is([data-cf-specimen="drg"],[data-cf-specimen="ens"],[data-cf-specimen="intestinal"]) { translate:0px 0px;transition:translate .67s cubic-bezier(.19,.76,.2,1) }
+  #cfJourney[data-gut-view="apart"] .cfj-node.is-current { translate:var(--cf-apart-x) var(--cf-apart-y);transition-delay:.09s }
+  #cfJourney .cf-j-connections path { transition:opacity .22s }
+  #cfJourney .cf-j-connections .cf-muted-wire { opacity:.12!important }
+  #cfJourney .cf-j-connections [data-cfj-chapter="gut"] path { stroke-dasharray:100 100;stroke-dashoffset:0;transition:stroke-dashoffset .64s ease .44s,opacity .23s }
+  #cfJourney[data-gut-view="apart"] .cf-j-connections [data-cfj-chapter="gut"] path { stroke-dashoffset:100;opacity:0!important;transition:stroke-dashoffset .29s,opacity .22s }
+  #cfJourney[data-gut-view="joint"] .cf-j-connections [data-cfj-chapter="gut"] .cfj-link { stroke:#e2c694;opacity:.98 }
+  #cfJourney[data-gut-view] #cfConnections [data-cfj-chapter="gut"] .cfj-signal { stroke-dasharray:7 101;opacity:0;animation:none }
+  #cfJourney[data-gut-view="joint"][data-cfj-running="true"] #cfConnections [data-cfj-chapter="gut"][data-cfj-active="true"] .cfj-signal { animation:cf-illuminate 1s ease .43s both;stroke:#fff5ce;filter:drop-shadow(0 0 4px #ffc46c) }
+  @keyframes cf-illuminate { 0% {stroke-dashoffset:0;opacity:0} 20%,76% {opacity:1} 100% {stroke-dashoffset:-95;opacity:0} }
+  #cfJourney.is-enhanced:not(.is-static) .cf-j-stage { background:radial-gradient(ellipse,#0c0f19b3 10%,#0e111b88 48%,transparent 83%) }
+  @media(min-width:701px) and (max-height:850px){
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-copy { padding:20px;max-height:100%;overflow:auto }
+    #cfJourney.is-enhanced:not(.is-static) #cfChapterTitle { font-size:clamp(25px,3.9svh,34px);margin-bottom:14px }
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-kicker { font-size:11px;margin-bottom:11px }
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-note { margin-top:12px;line-height:1.5 }
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-body { font-size:14px;line-height:1.55 }
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-status { margin-top:14px;padding-top:10px }
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-stage-caption { padding:4px 8px;line-height:1.4;margin-top:2px }
+    #cfJourney.is-enhanced:not(.is-static) .cfj-node { --cfj-art-size:clamp(60px,10svh,85px) }
+    #cfJourney.is-enhanced:not(.is-static) .cfj-node-art { height:var(--cfj-art-size);width:var(--cfj-art-size) }
+    #cfJourney.is-enhanced:not(.is-static) .cfj-node-name { font-size:13px }
+  }
+  @media(max-width:700px),(max-width:1000px) and (max-height:560px) and (pointer:coarse){
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-layout { grid-template-rows:auto minmax(0,1fr);gap:6px }
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-copy { padding:10px 14px 12px;background:rgba(18,20,26,.94) }
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-kicker { margin-right:45px;font-size:10px;line-height:1.3 }
+    #cfJourney.is-enhanced:not(.is-static) #cfChapterTitle { padding-right:44px;font-size:clamp(18px,5.3vw,22px) }
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-info-button { top:7px;right:8px }
+    #cfJourney.is-enhanced:not(.is-static) .cf-short-copy { display:block;margin:8px 0 0;color:#d6d6db;font:400 13px/1.42 var(--sans);text-wrap:pretty }
+    #cfJourney .cf-mode button { min-height:44px;padding:10px 19px }
+    #cfJourney.is-enhanced:not(.is-static) .cfj-explore-cue { padding:5px 10px;font-size:12px }
+    #cfJourney .cf-j-stage { min-height:0 }
+    #cfJourney.is-enhanced:not(.is-static) .cf-j-stops button { font-size:clamp(10px,2.8vw,12px) }
+    #cfJourney.is-enhanced:not(.is-static) #cfJourneyPosition { font-size:11px }
+  }
+  @media(prefers-reduced-motion:reduce){
+    #cfJourney .cfj-node[data-cf-specimen],#cfJourney #cfConnections path { transition:none!important;animation:none!important }
+  }
+</style>
+<style id="lab-layout">
+/* Readable foregrounds, with the recordings and neurons visible between them. */
+:root{--header-space:104px;--r3-soft:color-mix(in srgb,var(--bg) 80%,transparent);--r3-solid:color-mix(in srgb,var(--panel) 94%,transparent)}
+@media(max-width:1200px){:root{--header-space:92px}}
+@media(max-width:640px){:root{--header-space:84px}}
+.sec-head,#publications .sec-head{
+  background:linear-gradient(90deg,var(--r3-solid) 0%,var(--r3-soft) min(58ch,66%),transparent 100%);
+}
+#conferences .conference-copy,.join-copy,#contact .contact-grid>div:first-child,.about-copy{
+  background:linear-gradient(105deg,var(--r3-solid),var(--r3-soft));
+  box-shadow:0 0 36px color-mix(in srgb,var(--bg) 33%,transparent)
+}
+.proj,.member,.lead-member,.role-card,.award-cap,.support-priority,#publications #pubList{
+  background:color-mix(in srgb,var(--panel) 91%,transparent)
+}
+.conference-collection-head h3,.conference-collection-head p{
+  background:var(--r3-soft);box-shadow:0 0 18px 9px var(--r3-soft)
+}
+html.pre-reveal.jump-slow .reveal,html.pre-reveal.jump-slow section:not(.hero){
+  transition-duration:.38s;transition-delay:0ms
+}
+html.pre-reveal #galGrid .reveal:not(.in),html.pre-reveal #galGrid .reveal:not(.in) *{pointer-events:none!important}
+html.pre-reveal .reveal:focus-within,html.pre-reveal section:not(.hero):focus-within{opacity:1;pointer-events:auto}
+#gallery{overflow:clip;isolation:isolate}
+#about,#join,#contact{overflow-x:clip}
+#galGrid{overflow:clip;overflow-clip-margin:8px;isolation:isolate}
+#galGrid .gal-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#galGrid .gal-media video[src*="Smooth-muscle"]{object-position:right center}
+#galGrid .gal-media{background:var(--bg)}
+@media(max-width:960px){
+  html.pre-reveal .reveal.r-right:not(.in){transform:translateY(15px)}
+  html.pre-reveal .reveal.r-left:not(.in){transform:translateY(15px)}
+  .sec-head,#publications .sec-head{background:linear-gradient(112deg,var(--r3-solid),var(--r3-soft))}
+}
+/* Welcome */
+section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4vh,64px) 0;transition:opacity .62s ease}
+.hero .welcome-grid{
+  grid-template-columns:minmax(0, .95fr) minmax(0,1.07fr);align-items:center;
+  background:linear-gradient(96deg,color-mix(in srgb,var(--bg) 90%,transparent),color-mix(in srgb,var(--panel) 64%,transparent) 46%,var(--review-shell) 73%);
+  border-color:color-mix(in srgb,var(--sub) 23%,transparent)
+}
+.hero .welcome-copy{padding:clamp(24px,3.5vw,60px);min-width:0}
+.hero .welcome-copy .eyebrow{display:flex;align-items:center;gap:14px;letter-spacing:.15em}
+.hero .welcome-copy .eyebrow::before{content:"";height:1px;width:36px;background:var(--accent-ink);flex:none}
+.hero .welcome-in h1{font-size:clamp(50px,4.82vw,78px);letter-spacing:-.055em;line-height:1.08;max-width:none;margin:20px 0 0;text-wrap:balance;animation-iteration-count:1}
+.hero .welcome-in .tagline{font:italic 400 clamp(21px,1.7vw,28px)/1.3 var(--serif);letter-spacing:-.02em;margin:9px 0 0}
+.hero .welcome-in .lead{font-size:clamp(16px,1.18vw,18px);line-height:1.67;margin-top:24px;max-width:47ch;text-wrap:pretty;color:color-mix(in srgb,var(--sub) 74%,var(--fg))}
+.hero .hero-cta{align-items:center;gap:8px;margin-top:24px}
+.hero .hero-cta .btn{padding:12px 16px;font-size:14px;min-height:46px;justify-content:center}
+.hero .hero-cta .btn-support{font-size:13px;padding-inline:8px}
+.hero .hero-tags{display:flex;align-items:center;gap:13px 20px;border-top:1px solid var(--hair);padding-top:20px;margin-top:25px;font:500 12px/1.5 var(--sans);letter-spacing:.015em}
+.hero .hero-tags span{gap:7px}
+.hero .hero-tags .dot{height:7px;width:7px}
+.hero .welcome-visual{width:100%;max-width:calc((100svh - var(--header-space) - 198px) * 1.3333 + 32px);min-width:min(100%,420px);justify-self:center;padding:24px 28px 18px 0}
+.hero .deck{aspect-ratio:4/3;isolation:isolate;touch-action:pan-y pinch-zoom}
+.hero .dcard{background:var(--bg);box-shadow:none;opacity:clamp(0,calc(2 - var(--i,0)),1)}
+.hero .dcard.away{transform:translateX(-5%) translateZ(15px) rotate(-1.5deg);opacity:0;transition:transform .45s ease,opacity .44s ease}
+.hero .dcard .cap{font:500 14px/1.35 var(--sans);color:#fff;padding:48px 22px 17px;background:linear-gradient(transparent,rgba(7,8,12,.77))}
+.hero .deck-controls{display:flex;align-items:center;gap:10px;margin-top:9px;flex-wrap:nowrap}
+.hero .deck-controls button{height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;font-size:20px;border-radius:50%;border-color:transparent;line-height:1;background:transparent;transition:background .2s,border-color .2s}
+.hero .deck-controls button:hover{border-color:var(--accent);background:var(--review-card)}
+.hero .deck-controls button[hidden]{display:none}
+.hero .deck-controls #deckPause{font-size:13px;color:var(--accent-ink);border-radius:7px;min-width:60px;border-color:var(--hair)}
+.hero .deck-controls .deck-count{font-size:12px;color:var(--fg);white-space:nowrap}
+.hero .deck-meter{height:2px;background:var(--hair);flex:1;position:relative}
+.hero .deck-meter::after{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--deck-pos,0));background:var(--accent-ink);transition:transform .44s ease}
+.hero .scroll-cue{display:none}
+@media(min-width:961px) and (max-width:1200px) {
+ .hero .welcome-copy{padding:26px}
+ .hero .hero-cta .btn{font-size:13px;padding:10px 11px}
+ .hero .hero-cta .btn-support{padding-inline:5px}
+}
+@media(min-width:961px) and (max-height:800px){
+ .hero .welcome-copy{padding-block:26px}
+ .hero .hero-tags{margin-top:16px;padding-top:16px}
+ .hero .hero-cta{margin-top:20px}
+ .hero .welcome-in .lead{margin-top:18px}
+ .hero .welcome-in h1{margin-top:15px}
+}
+@media(max-width:960px){
+ .hero .welcome-grid{display:flex;flex-direction:column;gap:0;max-width:715px;margin:auto;padding:26px clamp(14px,4vw,32px) 18px;background:linear-gradient(165deg,var(--r3-solid),var(--review-reading) 47%,var(--r3-soft))}
+ .hero .welcome-copy{display:contents}
+ .hero .welcome-copy>*{width:100%}
+ .hero .welcome-copy .eyebrow{order:1;font-size:clamp(9px,2.4vw,11px);letter-spacing:.13em;gap:9px}
+ .hero .welcome-copy .eyebrow::before{width:20px}
+ .hero .welcome-in h1{order:2;font-size:clamp(32px,9.75vw,62px);margin-top:10px}
+ .hero .welcome-in .tagline{order:3;margin-top:7px;font-size:clamp(18px,4.7vw,24px)}
+ .hero .welcome-visual{order:4;max-width:100%;padding:0;margin:20px auto 0}
+ .hero .welcome-in .lead{order:5;font-size:16px;margin:14px 0 0;line-height:1.55;max-width:none}
+ .hero .hero-cta{order:6;margin-top:17px;gap:6px}
+ .hero .hero-tags{order:7;padding-top:14px;margin-top:13px;justify-content:space-between;gap:5px;font-size:12px}
+ .hero .dcard .cap{font-size:12px;padding:28px 14px 14px}
+ .hero .deck-controls{gap:6px;margin-top:7px}
+ .hero .hero-cta .btn{padding:10px 14px;font-size:14px}
+ .hero .hero-cta .btn-support{padding:8px}
+}
+@media(max-width:640px){
+ section.hero{padding:8px 0 22px}
+ .hero .welcome-grid{padding-top:22px}
+ .hero .welcome-in .lead{font-size:15px;margin-top:9px}
+ .hero .hero-cta{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+ .hero .hero-cta .btn{padding:8px 5px;font-size:13.5px}
+ .hero .hero-cta .btn-support{grid-column:1/-1;font-size:13px;min-height:44px}
+ .hero .hero-tags{margin-top:4px}
+ .hero .deck-controls #deckPause{font-size:12px;min-width:50px}
+}
+@media(max-width:360px){
+ .hero .hero-cta .btn{font-size:12px}
+ .hero .hero-tags{font-size:11px}
+ .hero .hero-tags span{gap:4px}
+ .hero .welcome-copy .eyebrow::before{display:none}
+}
+/* Photo framing uses the original file when enlarged. */
+#teamGrid .avatar img[src*="Minh.jpeg"]{transform:scale(1.13);transform-origin:4% 92%}
+#teamGrid .avatar img[src*="Jesus.jpeg"]{transform:scale(2.45);transform-origin:43% 57%}
+#teamGrid .avatar img[src*="Omar.jpeg"]{transform:scale(1.85);transform-origin:52% 37%}
+#teamGrid .avatar img[src*="Ashtyn.webp"]{transform:scale(2.08);transform-origin:49% 19%}
+#teamGrid .avatar img[src*="Frances.jpeg"]{transform:scale(2.12);transform-origin:43% 24%}
+#teamGrid .member.no-photo .avatar{background:radial-gradient(circle at 65% 20%,color-mix(in srgb,var(--teal) 22%,var(--panel)),var(--panel))!important}
+#teamGrid .member.no-photo .init{color:var(--accent-ink);font-family:var(--serif)}
+#teamGrid .member{align-self:stretch}
+#teamGrid .member .bio{color:var(--sub);font-size:14px;line-height:1.55;text-wrap:pretty}
+#teamGrid .member .profile-toggle{background:none;color:var(--accent-ink);font:600 13px/1.4 var(--sans);border:0;padding:7px 0 0;cursor:pointer}
+#teamGrid .member .profile-toggle:hover{text-decoration:underline;text-underline-offset:4px}
+#teamGrid .member .profile-toggle[hidden]{display:none}
+@media(max-width:640px){
+ #team>.wrap{padding:18px 12px}
+ #teamGrid{gap:13px}
+ #teamGrid .member{display:grid;grid-template-columns:minmax(88px,36%) minmax(0,1fr);width:100%;max-width:100%;align-items:start;padding:12px;gap:14px}
+ #teamGrid .member .avatar{width:100%;margin:0;align-self:start}
+ #teamGrid .member .m-txt{padding:0;min-width:0;min-height:0}
+ #teamGrid .member h3{font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+ #teamGrid .member .bio{font-size:13px;line-height:1.48;margin-top:9px}
+ #teamGrid .member .role{font-size:12px;line-height:1.4}
+ #teamGrid .member .profile-toggle{min-height:44px;padding:0}
+ #teamGrid .member.no-photo .init{font-size:34px}
+ #teamGrid .lead-member{padding:15px;gap:18px}
+ #teamGrid .lead-member>div:last-child{padding:0}
+ #teamGrid .lead-member h3{font-size:23px}
+ #teamGrid .lead-member .role{font-size:15px}
+ #teamGrid .pi-list li{font-size:15px}
+}
+/* Photographs from the bench and the conference share one full-size viewer. */
+.support-spread{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(20px,2.7vw,42px);align-items:center}
+#support .support-copy{margin:0;background:linear-gradient(105deg,var(--r3-solid),var(--r3-soft));padding:clamp(24px,2.8vw,44px)}
+#support .support-copy h2{font-size:clamp(37px,3.65vw,58px);line-height:1.09;max-width:16ch;text-wrap:balance}
+#support .support-copy p[data-c="support.intro"]{max-width:43ch;color:var(--fg);margin:20px 0 26px;text-wrap:pretty}
+#support .support-copy a{max-width:100%;white-space:normal;font-size:14px;display:flex;width:fit-content}
+#support .support-story-link{margin:10px 0 0}
+.support-album{margin:0;min-width:0;isolation:isolate;background:var(--r3-solid);border-radius:15px;padding:8px 8px 0;box-shadow:0 14px 35px #0002}
+.support-mosaic{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));grid-template-areas:"scope scope culture flask" "scope scope patch flask" "nerve talk talk enteric";gap:clamp(5px,.53vw,9px);aspect-ratio:1.5}
+.support-frame{cursor:zoom-in;position:relative;isolation:isolate;min-width:0;min-height:0;border:0;padding:0;overflow:hidden;border-radius:7px;background:#0a0a0d}
+.support-frame:nth-child(1){grid-area:scope}
+.support-frame:nth-child(2){grid-area:culture}
+.support-frame:nth-child(3){grid-area:flask}
+.support-frame:nth-child(4){grid-area:patch}
+.support-frame:nth-child(5){grid-area:nerve}
+.support-frame:nth-child(6){grid-area:talk}
+.support-frame:nth-child(7){grid-area:enteric}
+.support-frame img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s cubic-bezier(.17,.76,.24,1)}
+.support-frame::after{content:'↗';position:absolute;right:10px;top:10px;color:white;font:18px/30px var(--sans);width:30px;height:30px;border-radius:50%;background:#101216bd;border:1px solid #fff5;opacity:0;transform:translate(-4px,4px);transition:transform .23s,opacity .23s}
+.support-frame:first-child::after,.support-frame:is(:hover,:focus-visible)::after{opacity:1;transform:none}
+.support-frame:focus-visible{outline-offset:-3px;outline:3px solid var(--accent);z-index:2}
+.support-album figcaption{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 10px;min-height:52px}
+.support-label{font:500 15px/1.35 var(--sans);color:var(--fg)}
+.support-browse,.support-conference{display:inline-flex;align-items:center;gap:8px;padding:0;min-height:44px;border:none;background:none;color:var(--accent-ink);font:500 13px/1.45 var(--sans);cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 55%,transparent)}
+.support-browse{white-space:nowrap}
+.support-browse span{font:17px var(--sans)}
+.support-conference{margin:6px 0 -9px}
+#support .support-priorities{margin-top:clamp(18px,2vw,32px);gap:clamp(14px,1.55vw,24px)}
+#support .support-priority{border:0;border-radius:0;border-top:1px solid var(--accent);background:linear-gradient(170deg,var(--r3-solid),var(--r3-soft));padding:22px 24px}
+#support .support-priority h3{font:400 clamp(21px,1.75vw,25px)/1.2 var(--serif)}
+#support .support-priority p.eyebrow{display:none}
+@media(hover:hover) and (pointer:fine){.support-frame:hover img{transform:scale(1.055)}}
+@media(prefers-reduced-motion:no-preference){
+ html.pre-reveal #support.sec-on .support-frame{animation:photo-arrive .6s cubic-bezier(.18,.72,.31,1) var(--delay) backwards}
+ @keyframes photo-arrive{from{opacity:.16;clip-path:inset(10% 0 0 round 7px)}to{opacity:1;clip-path:inset(0 round 7px)}}
+}
+@media(prefers-reduced-motion:reduce){.support-frame img,.support-frame::after{transition:none}}
+@media(min-width:901px) and (max-width:1140px){
+ .support-spread{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+ .support-mosaic{aspect-ratio:1.18}
+ #support .support-copy .btn{font-size:13px;padding-inline:14px}
+}
+@media(max-width:900px){
+ .support-spread{grid-template-columns:1fr;gap:18px}
+ #support .support-copy{padding:22px}
+ #support .support-copy h2{max-width:21ch}
+ #support .support-copy p[data-c="support.intro"]{max-width:52ch;margin:16px 0 20px}
+ #support .support-copy a{font-size:13px}
+ #support .support-priorities{margin-top:18px;gap:12px}
+ #support .support-priority{padding:18px}
+}
+@media(max-width:640px){
+ #support>.wrap{padding:14px 12px}
+ #support .support-copy{padding:18px 15px}
+ #support .support-copy h2{font-size:clamp(30px,8.4vw,39px)}
+ #support .support-copy .btn{padding:12px;justify-content:center;text-align:center}
+ .support-album{padding:5px 5px 0}
+ .support-mosaic{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));grid-template-areas:"scope scope culture" "scope scope patch" "flask nerve enteric" "flask talk talk";aspect-ratio:.83}
+ .support-album figcaption{padding:4px 5px}
+ .support-label,.support-browse{font-size:12px}
+ .support-frame::after{top:6px;right:6px}
+}
+
+@media(prefers-reduced-motion:reduce){
+ section.hero,.hero .dcard.away,.hero .deck-meter::after{transition:none}
+}
+@media(max-width:700px),(max-width:1000px) and (max-height:560px) and (pointer:coarse){
+ #cfJourney.is-enhanced:not(.is-static) .cf-j-copy{padding:11px 14px 14px;height:auto;align-self:start}
+ #cfJourney.is-enhanced:not(.is-static) #cfChapterTitle{padding-right:58px}
+ #cfJourney.is-enhanced:not(.is-static) .cf-j-kicker{margin-right:55px}
+ #cfJourney.is-enhanced:not(.is-static) .cf-j-info-button{width:58px;top:8px;right:8px;border-radius:9px;font:500 13px var(--sans)}
+ #cfJourney.is-enhanced:not(.is-static) .cf-short-copy{line-height:1.4;margin-top:8px}
+ #cfJourney .cfj-video-badge{top:3px;left:50%;padding:2px 5px;font-size:9px}
+ #cfJourney .cfj-open-badge{right:9%;bottom:12%}
+ #cfJourney .cf-actions{min-height:50px}
+}
+@media(max-width:700px) and (max-height:735px){
+ #cfJourney.is-enhanced:not(.is-static) .cf-short-copy{font-size:12px}
+}
+@media(max-width:640px){
+ .hero .welcome-grid{background:linear-gradient(160deg,var(--r3-solid),var(--review-reading) 44%,var(--r3-solid) 77%,var(--r3-soft))}
+}
+
+</style>
 <!-- ========================= [3] PAGE STRUCTURE ========================= -->
 <canvas id="neuroBg" aria-hidden="true"></canvas>
 <canvas id="trace" aria-hidden="true"></canvas>
@@ -2603,15 +2885,15 @@ html.cf-step-lock{overflow:hidden}
     <div class="welcome-grid">
       <div class="welcome-copy">
         <p class="eyebrow reveal" style="--d:80ms" data-c="hero.eyebrow">Neuroscience &middot; Electrophysiology &middot; Translational</p>
-        <h1 class="reveal" style="--d:180ms" data-c="welcome.title">Welcome to the Campanucci Lab</h1>
+        <h1 class="reveal" style="--d:180ms" data-c="welcome.title">Campanucci Lab</h1>
         <p class="tagline reveal" style="--d:280ms" data-c="hero.title">What does the neuron say &mdash; let's find out!</p>
-        <p class="lead reveal" style="--d:380ms" data-c="hero.lead">We study <b>neuronal physiology</b> across health and disease, from single-channel currents to whole-organism behavior.</p>
+        <p class="lead reveal" style="--d:380ms" data-c="hero.lead">We study <b>neuronal physiology</b> in health and disease. How do <b>cystic fibrosis</b> and its treatments change the way nerves communicate with the gut?</p>
         <div class="hero-cta reveal" style="--d:500ms">
           <a href="#research" class="btn btn-primary" data-c="hero.button1">Explore our research →</a>
           <a href="#join" class="btn btn-ghost" data-c="hero.button2">Join the lab</a>
           <a href="#support" class="btn btn-support" data-c="hero.supportButton">Support our research</a>
         </div>
-        <div class="hero-tags reveal" style="--d:620ms" id="heroTags"></div>
+        <div class="hero-tags" id="heroTags"></div>
       </div>
       <div class="welcome-visual reveal r-scale" style="--d:420ms">
         <div class="deck" id="photoDeck" tabindex="0" role="group"
@@ -2619,12 +2901,13 @@ html.cf-step-lock{overflow:hidden}
           <div class="deck-rot" id="deckRot"></div>
         </div>
         <div class="deck-controls" role="group" aria-label="Photo controls">
-          <button type="button" id="deckPrev" aria-label="Previous lab photo">&#8592; Previous</button>
+          <button type="button" id="deckPrev" aria-label="Previous lab photo">&#8592;</button>
           <span id="deckCount" class="deck-count" aria-live="off"></span>
-          <button type="button" id="deckNext" aria-label="Next lab photo">Next &#8594;</button>
+          <span class="deck-meter" aria-hidden="true"></span>
+          <button type="button" id="deckNext" aria-label="Next lab photo">&#8594;</button>
           <button type="button" id="deckPause" aria-label="Pause automatic photo changes">Pause</button>
         </div>
-        <div class="deck-dots" id="deckDots" role="group" aria-label="Choose a lab photo"></div>
+        
       </div>
     </div>
     <div class="scroll-cue" aria-hidden="true">Scroll
@@ -2705,7 +2988,8 @@ html.cf-step-lock{overflow:hidden}
           <p class="cf-j-body" id="cfChapterBody">We study sensory, autonomic and central neurons alongside intestinal epithelium, muscle and human-derived brain tissue. Comparing these models helps us ask where CF-associated changes begin and how modulators affect each component.</p>
           <p class="cf-j-note" id="cfChapterNote">Select a specimen to meet the models behind the work.</p>
           <span class="cf-j-status" id="cfChapterStatus">Data collection underway</span>
-          <button class="cf-j-info-button" id="cfChapterInfo" type="button" aria-label="Read chapter details" aria-haspopup="dialog" aria-controls="cfChapterDetails" hidden>i</button>
+          <p class="cf-short-copy" id="cfBrief" aria-live="polite"></p>
+          <button class="cf-j-info-button" id="cfChapterInfo" type="button" aria-label="Read chapter details" aria-haspopup="dialog" aria-controls="cfChapterDetails" hidden>Details</button>
         </div>
         <div class="cf-j-observatory">
           <div class="cf-j-stage" id="cfStage" data-chapter="library" role="group" aria-label="Explore the research models" aria-describedby="cfExploreCue cfStageCaption">
@@ -2715,13 +2999,19 @@ html.cf-step-lock{overflow:hidden}
               <div id="cfSpecimens"></div>
             </div>
           </div>
-          <p class="cfj-explore-cue" id="cfExploreCue">Tap or click a specimen to explore</p>
+          <div class="cf-actions">
+            <p class="cfj-explore-cue" id="cfExploreCue">Select a specimen to explore</p>
+            <div role="group" class="cf-mode" aria-label="Compare the gut models" hidden>
+              <button type="button" aria-controls="cfStage" aria-pressed="false" data-cf-mode="apart">Separately</button>
+              <button type="button" aria-controls="cfStage" aria-pressed="true" data-cf-mode="joint">Together</button>
+            </div>
+          </div>
           <p class="cf-j-stage-caption" id="cfStageCaption">Primary cultures, stem-cell-derived models and tissue preparations offer complementary views.</p>
         </div>
       </div>
     </div>
     <nav class="cf-j-timeline" aria-label="Cystic fibrosis research journey">
-      <p id="cfJourneyPosition"><span>01 / 06</span> In focus</p>
+      <p id="cfJourneyPosition">In focus · Cystic fibrosis</p>
       <svg class="cf-j-timeline-arc" viewBox="0 0 1000 76" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="cf-j-track" d="M30 66 Q500 -28 970 66"/><path class="cf-j-track-light cfj-motion" pathLength="1" d="M30 66 Q500 -28 970 66"/></svg>
       <div class="cf-j-stops">
         <button type="button" data-cfj-stop="0" aria-label="In focus: cystic fibrosis" aria-current="step" aria-controls="cfCinema"><span class="cf-j-stop-dot" aria-hidden="true"></span><span>Focus</span></button>
@@ -2893,12 +3183,48 @@ html.cf-step-lock{overflow:hidden}
 <!-- SUPPORT DISCOVERY -->
 <section id="support">
   <div class="wrap">
-    <div class="sec-head"><p class="eyebrow chapter-label" data-c="support.eyebrow">Support discovery</p><h2 data-c="support.heading">Help us understand how disease changes the nervous system.</h2><p data-c="support.intro">Help advance our cystic fibrosis and CFTR-modulator research through training, experimental resources and the next generation of connected models.</p></div>
-    <a class="support-story-link" href="#cf-research">Explore the science behind your support <span aria-hidden="true">↗</span></a>
-    <div class="support-priorities"><article class="support-priority"><p class="eyebrow">01 / Ways to support</p><h3 data-c="support.priorities.0.title">Train emerging scientists</h3><p data-c="support.priorities.0.body">Talk with us about supporting hands-on research training and opportunities for students.</p></article>
-<article class="support-priority"><p class="eyebrow">02 / Ways to support</p><h3 data-c="support.priorities.1.title">Enable experiments</h3><p data-c="support.priorities.1.body">Discuss the experimental resources and tools needed to investigate neuronal activity.</p></article>
-<article class="support-priority"><p class="eyebrow">03 / Ways to support</p><h3 data-c="support.priorities.2.title">Advance future studies</h3><p data-c="support.priorities.2.body">Explore opportunities to support the next questions in our CF and CFTR-modulator research.</p></article></div>
-    <div class="support-invitation"><div><h3 data-c="support.invitationHeading">Be part of the work ahead.</h3><p data-c="support.invitationText">Interested in contributing? Contact us to discuss the lab’s research priorities and ways to help.</p></div><a class="btn btn-primary" href="#contact" data-c="support.button">Discuss supporting our research →</a></div>
+    <div class="support-spread">
+      <div class="sec-head support-copy">
+        <p class="eyebrow chapter-label" data-c="support.eyebrow">Support discovery</p>
+        <h2 data-c="support.heading"></h2>
+        <p data-c="support.intro"></p>
+        <a class="btn btn-primary" href="#contact" data-c="support.button">Discuss supporting our research →</a>
+        <a class="support-story-link" href="#cf-research">Explore the research <span aria-hidden="true">↗</span></a>
+      </div>
+      <figure class="support-album">
+        <div class="support-mosaic" id="supportPhotos" role="group" aria-label="Lab photographs and microscopy">
+          <button type="button" class="support-frame" aria-label="Enlarge photo 1 of 7 · At the microscope" aria-haspopup="dialog" data-label="At the microscope" style="--delay:0ms">
+            <img src="images/Lab8.jpeg" loading="lazy" decoding="async" alt="Two lab members examining a sample under the microscope." style="object-position:54% 42%">
+          </button>
+          <button type="button" class="support-frame" aria-label="Enlarge photo 2 of 7 · Sensory neuron and airway organoid" aria-haspopup="dialog" data-label="Sensory neuron and airway organoid" style="--delay:46ms">
+            <img src="images/Co-culture.webp" loading="lazy" decoding="async" alt="Sensory neuron and airway organoid. Image by Marissa Jones in collaboration with Dr. Juan Ianowski’s lab." style="object-position:42% 52%">
+          </button>
+          <button type="button" class="support-frame" aria-label="Enlarge photo 3 of 7 · Checking cell cultures" aria-haspopup="dialog" data-label="Checking cell cultures" style="--delay:92ms">
+            <img src="images/Lab16.jpeg" loading="lazy" decoding="async" alt="Two trainees checking a culture flask." style="object-position:50% 26%">
+          </button>
+          <button type="button" class="support-frame" aria-label="Enlarge photo 4 of 7 · Recording from a brain organoid" aria-haspopup="dialog" data-label="Recording from a brain organoid" style="--delay:138ms">
+            <img src="images/Brain-organoid-patch-clamp.png" loading="lazy" decoding="async" alt="A patch electrode recording from a neuron in a brain organoid." style="object-position:49% 50%">
+          </button>
+          <button type="button" class="support-frame" aria-label="Enlarge photo 5 of 7 · A sympathetic neuron" aria-haspopup="dialog" data-label="A sympathetic neuron" style="--delay:184ms">
+            <img src="images/SCG.webp" loading="lazy" decoding="async" alt="Superior cervical ganglion neuron. Image by Minh Vu." style="object-position:50% 50%">
+          </button>
+          <button type="button" class="support-frame" aria-label="Enlarge photo 6 of 7 · Presenting at NACFC 2026" aria-haspopup="dialog" data-label="Presenting at NACFC 2026" style="--delay:230ms">
+            <img src="images/NACFC-2026-scientific-session-preview.webp" data-full-src="images/NACFC-2026-scientific-session.webp" loading="lazy" decoding="async" alt="A Campanucci Lab trainee presenting research at NACFC 2026." style="object-position:50% 47%">
+          </button>
+          <button type="button" class="support-frame" aria-label="Enlarge photo 7 of 7 · Enteric neurons" aria-haspopup="dialog" data-label="Enteric neurons" style="--delay:276ms">
+            <img src="images/ENS.webp" loading="lazy" decoding="async" alt="A network of enteric neurons under the microscope." style="object-position:48% 48%">
+          </button>
+        </div>
+        <figcaption>
+          <span class="support-label">Inside the lab</span>
+          <button type="button" aria-haspopup="dialog" class="support-browse">View all 7 photos <span aria-hidden="true">↗</span></button>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="support-priorities"><article class="support-priority"><p class="eyebrow">01 / Ways to support</p><h3 data-c="support.priorities.0.title">Train emerging scientists</h3><p data-c="support.priorities.0.body">Help students gain hands-on experience in the lab and present their work at conferences.</p>
+<a class="support-conference" href="#conferences">Our trainees at NACFC 2026 ↗</a></article>
+<article class="support-priority"><p class="eyebrow">02 / Ways to support</p><h3 data-c="support.priorities.1.title">Enable experiments</h3><p data-c="support.priorities.1.body">Help provide the materials trainees use to grow cells and record electrical activity.</p></article>
+<article class="support-priority"><p class="eyebrow">03 / Ways to support</p><h3 data-c="support.priorities.2.title">Advance future studies</h3><p data-c="support.priorities.2.body">Support our plans to study how sympathetic neurons and heart muscle interact in cystic fibrosis.</p></article></div>
   </div>
 </section>
 
@@ -2972,8 +3298,8 @@ html.cf-step-lock{overflow:hidden}
      so the spreading wave uncovers a frozen picture rather than something
      already moving. Section [10] clears this when the reveal completes.
      The timeout is a fail-safe: the background must never stay frozen. */
-  var introRunning = !reduce, wakeStart = 0, WAKE_MS = 1300,
-      growStart = 0, GROW_MS = 1800;   /* outgrowth pace — raise to grow slower */
+  var introRunning = !reduce && document.documentElement.classList.contains("intro-lock"), wakeStart = 0, WAKE_MS = 1300,
+      growStart = 0, GROW_MS = 1440;   /* outgrowth pace — raise to grow slower */
   /* 0 = bare cell bodies, 1 = the arbor fully grown. The wave uncovers two
      somas; their processes then extend outward until the cell is complete,
      and only then does the 3D animation begin. */
@@ -3037,7 +3363,7 @@ html.cf-step-lock{overflow:hidden}
      Aug 2026; they are real lab pictures now. The captions are a first pass —
      reword them freely, they are just text.)                               */
   welcome: {
-    title: "Welcome to the Campanucci Lab",
+    title: "Campanucci Lab",
     /* THIRD FIELD = WHERE TO CROP, and it is the one to fiddle with when a
        face gets cut off. The card is a wide 4:3 and most of these photos are
        tall, so only a band of each one fits — this says WHICH band.
@@ -3107,15 +3433,15 @@ html.cf-step-lock{overflow:hidden}
   hero: {
     eyebrow: "Neuroscience &middot; Electrophysiology",
     title: "From single cells to living systems",
-    lead:    "We study <b>neuronal physiology</b> across health and disease, from single-channel currents to whole-organism behavior. Our flagship program investigates <b>CFTR modulators for cystic fibrosis</b>, alongside curiosity-driven work in <b>honey bees</b> and <b>diabetes</b>.",
+    lead:    "We study <b>neuronal physiology</b> in health and disease. How do <b>cystic fibrosis</b> and its treatments change the way nerves communicate with the gut?",
     button1: "Explore our research &rarr;",
     button2: "Join the lab",
     supportButton: "Support our research",
     /* colour choices: teal, amber, violet */
     tags: [
-      ["teal",   "Cystic fibrosis &middot; CFTR modulators"],
-      ["amber",  "Honey bee &mdash; herbicidal effects"],
-      ["violet", "Diabetes &mdash; neuropathy"]
+      ["teal",   "Cystic fibrosis"],
+      ["amber",  "Honey bees"],
+      ["violet", "Diabetes"]
     ]
   },
 
@@ -3241,7 +3567,7 @@ html.cf-step-lock{overflow:hidden}
     },
     /* [ name , role , what they work on , photo (or "") ] */
     members: [
-      ["Lu Thien Minh Vu","Research Technician",    "Electrophysiology, Western blot, PCR, Cell culture, Organotypic slice culture, Immunocytochemistry, Histology", "images/Minh.jpeg"],
+      ["Lu Thien Minh Vu","Research Technician",    "Electrophysiology, Western blot, PCR, Cell culture, Organotypic slice culture, Immunocytochemistry, Histology", "images/Minh.jpeg","50% 100%"],
       /* The 5th field is the crop. This is a tall standing photo, so a square
          avatar with the default "50% 50%" would centre on his chest and cut the
          head off; "50% 0%" takes the top band, which is where the face is. */
@@ -3410,12 +3736,12 @@ html.cf-step-lock{overflow:hidden}
       /* The optional sixth field supplies a focal position and video poster.
          Every preview uses the same 4:3 window and caption band. Full original
          photos and real-time clips remain available in the media viewer. */
+      ["Brain organoid · fluorescence microscopy", "big", "images/Fluorescence-microscopy-2026.png", "microscopy", 0, {ratio:"1",position:"50% 100%"}],
+      ["Brain organoid neuron · patch-clamp recording", "big", "images/Brain-organoid-patch-clamp.png", "microscopy", 0, {ratio:"16 / 9",position:"47% 43%"}],
       ["Cultured smooth muscle · contraction", "big", "images/Smooth-muscle-culture-contraction.mp4", "videos", 0, {ratio:"1290 / 934",poster:"images/Smooth-muscle-culture-contraction.jpg"}],
       ["PCR thermal cycler", "big", "images/PCR-thermal-cycler.jpg", "bench", 0, {ratio:"1",position:"50% 50%"}],
       ["Cell culture incubators", "big", "images/Cell-culture-incubators.jpg", "bench", 0, {ratio:"1",position:"50% 48%"}],
-      ["Brain organoid · fluorescence microscopy", "big", "images/Fluorescence-microscopy-2026.png", "microscopy", 0, {ratio:"1",position:"50% 50%"}],
       ["Organ bath setup", "big", "images/Organ-bath-setup.jpg", "bench", 0, {ratio:"16 / 9",position:"50% 65%"}],
-      ["Brain organoid neuron · patch-clamp recording", "big", "images/Brain-organoid-patch-clamp.png", "microscopy", 0, {ratio:"16 / 9",position:"47% 43%"}],
       ["Intestinal segment contraction", "big", "images/Intestinal-organ-bath-contraction.mp4", "videos", 0, {ratio:"16 / 9",poster:"images/Intestinal-organ-bath-contraction.jpg"}],
       ["Brain organoid · bright-field", "big", "images/Brain-organoid-brightfield.png", "microscopy", 0, {ratio:"4 / 3",position:"50% 50%"}],
       ["Co-culture · Marissa Jones, in collaboration with Dr. Juan Ianowski Lab",       "big", "images/Co-culture.webp", "microscopy"],
@@ -3496,20 +3822,20 @@ html.cf-step-lock{overflow:hidden}
   /* Support copy is below. Model media and chapter data are in CF_STORY. */
   support: {
   "eyebrow": "Support discovery",
-  "heading": "Help us understand how disease changes the nervous system.",
-  "intro": "Help advance our cystic fibrosis and CFTR-modulator research through training, experimental resources and the next generation of connected models.",
+  "heading": "Help the next discovery take shape.",
+  "intro": "Your support helps trainees grow cells, record how neurons communicate and share discoveries about cystic fibrosis with other researchers.",
   "priorities": [
     {
       "title": "Train emerging scientists",
-      "body": "Talk with us about supporting hands-on research training and opportunities for students."
+      "body": "Help students gain hands-on experience in the lab and present their work at conferences."
     },
     {
       "title": "Enable experiments",
-      "body": "Discuss the experimental resources and tools needed to investigate neuronal activity."
+      "body": "Help provide the materials trainees use to grow cells and record electrical activity."
     },
     {
       "title": "Advance future studies",
-      "body": "Explore opportunities to support the next questions in our CF and CFTR-modulator research."
+      "body": "Support our plans to study how sympathetic neurons and heart muscle interact in cystic fibrosis."
     }
   ],
   "invitationHeading": "Be part of the work ahead.",
@@ -4211,13 +4537,16 @@ html.cf-step-lock{overflow:hidden}
     var photos=((SITE.welcome||{}).photos)||[];
     if(!photos.length){ deck.style.display="none"; if(dots) dots.style.display="none"; return; }
 
-    var cards=photos.map(function(p){
+    var cards=photos.map(function(p,i){
       var el=document.createElement("div"); el.className="dcard";
       if(p[1]){
-        /* the same photo twice = the 2.5D spatial effect (see the CSS) */
-        var alt=String(p[0]).replace(/[\[\]"]/g,"");
-        el.innerHTML='<img class="ph-back" src="'+encodeURI(p[1])+'" alt="" aria-hidden="true">'+
-                     '<img class="ph-front" src="'+encodeURI(p[1])+'" alt="'+alt+'">';
+        var photo=document.createElement("img");
+        photo.className="ph-front";
+        photo.alt=String(p[0]);
+        photo.decoding="async";
+        photo.dataset.source=encodeURI(p[1]);
+        if(i===0){photo.fetchPriority="high";photo.src=photo.dataset.source;}
+        el.appendChild(photo);
         /* p[2] is the optional crop aim — a plain CSS object-position, e.g.
            "50% 30%". It rides a custom property rather than an inline style on
            the <img> because the CSS also needs to own object-position for the
@@ -4274,6 +4603,10 @@ html.cf-step-lock{overflow:hidden}
     var order=cards.map(function(_,i){ return i; }), dotBtns=[];
     function layout(){
       order.forEach(function(ci,pos){
+        if(pos<2 || pos===order.length-1){
+          var photo=cards[ci].querySelector("img[data-source]");
+          if(photo&&!photo.hasAttribute("src"))photo.src=photo.dataset.source;
+        }
         cards[ci].style.setProperty("--i",pos);
         cards[ci].classList.toggle("front",pos===0);
       });
@@ -4283,7 +4616,8 @@ html.cf-step-lock{overflow:hidden}
       });
       cards.forEach(function(card,i){card.setAttribute("aria-hidden",String(i!==order[0]));});
       var count=document.getElementById("deckCount");
-      if(count) count.textContent=(order[0]+1)+" / "+cards.length;
+      if(count) count.textContent=String(order[0]+1).padStart(2,"0")+" / "+cards.length;
+      deck.parentNode.style.setProperty("--deck-pos",String((order[0]+1)/cards.length));
     }
     var busy=false, userPaused=false;
     function advance(dir){
@@ -4317,6 +4651,16 @@ html.cf-step-lock{overflow:hidden}
     layout();
 
     var pauseButton=document.getElementById("deckPause");
+    var finger=null,ignoreClickUntil=0;
+    deck.addEventListener("touchstart",function(e){finger=e.touches.length===1?e.touches[0]:null;},{passive:true});
+    deck.addEventListener("touchend",function(e){
+      if(!finger)return;
+      var dx=e.changedTouches[0].clientX-finger.clientX,dy=e.changedTouches[0].clientY-finger.clientY;
+      finger=null;
+      if(Math.abs(dx)<40||Math.abs(dx)<1.5*Math.abs(dy))return;
+      ignoreClickUntil=performance.now()+450;pausePhotos();advance(dx<0?1:-1);
+    },{passive:true});
+    deck.addEventListener("touchcancel",function(){finger=null;});
     function updatePause(){
       pauseButton.textContent=userPaused?"Play":"Pause";
       pauseButton.setAttribute("aria-label",userPaused?"Resume automatic photo changes":"Pause automatic photo changes");
@@ -4327,7 +4671,7 @@ html.cf-step-lock{overflow:hidden}
     pauseButton.addEventListener("click",function(){userPaused=!userPaused;updatePause();});
     if(reduce || cards.length<2) pauseButton.hidden=true;
     if(cards.length<2){document.getElementById("deckPrev").hidden=true;document.getElementById("deckNext").hidden=true;}
-    deck.addEventListener("click",function(){ pausePhotos(); advance(1); });
+    deck.addEventListener("click",function(){if(performance.now()<ignoreClickUntil)return;pausePhotos(); advance(1); });
 
     /* ---- press feedback ----
        The deck follows the cursor but never acknowledged the click that flips
@@ -4380,7 +4724,7 @@ html.cf-step-lock{overflow:hidden}
          deck starts cycling. FIRST_MS is that opening hold, NEXT_MS the pace
          after it — two numbers to retune. (The hold is 8s; 9s read as
          sluggish.) */
-      var FIRST_MS=8000, NEXT_MS=4600;
+      var FIRST_MS=9600, NEXT_MS=6400;
       if(cards.length>1) (function tick(wait){
         setTimeout(function(){
           /* skip a beat while the intro still owns the screen (the first photo
@@ -4714,6 +5058,19 @@ html.cf-step-lock{overflow:hidden}
     wire(TEAM);
     wire(AWARDS);
     wire(CONFERENCES);
+    var album=document.querySelector('.support-album');
+    if(album){
+      var frames=album.querySelectorAll('.support-frame'),label=album.querySelector('.support-label');
+      var supportPhotos={root:album,sel:'.support-frame',cap:function(el){return el.querySelector('img').alt;}};
+      wire(supportPhotos);
+      frames.forEach(function(el){
+        function name(){label.textContent=el.dataset.label;}
+        function reset(){label.textContent='Inside the lab';}
+        el.addEventListener('focus',name);el.addEventListener('blur',reset);
+        el.addEventListener('pointerenter',name);el.addEventListener('pointerleave',reset);
+      });
+      album.querySelector('.support-browse').addEventListener('click',function(){openFrom(supportPhotos,frames[0]);});
+    }
     document.getElementById("lbClose").addEventListener("click",close);
     document.getElementById("lbPrev").addEventListener("click",function(){ show(idx-1); });
     document.getElementById("lbNext").addEventListener("click",function(){ show(idx+1); });
@@ -4918,10 +5275,10 @@ html.cf-step-lock{overflow:hidden}
         var r=el.getBoundingClientRect(),
             dx=(r.left+r.width/2)-cx,
             dy=(r.top+r.height/2)-cy;
-        el.style.setProperty("--tx",Math.round(dx*0.42)+"px");
-        el.style.setProperty("--ty",Math.round(dy*0.42)+"px");
+        el.style.setProperty("--tx",Math.max(-30,Math.min(30,Math.round(dx*0.14)))+"px");
+        el.style.setProperty("--ty",Math.max(-28,Math.min(28,Math.round(dy*0.14)))+"px");
         el.style.setProperty("--rot",((dx>0?1:-1)*(3+(i%3)*2.5)).toFixed(1)+"deg");
-        mark(el,"r-tile", i*40);
+        mark(el,"r-tile", (i%3)*55);
       });
     })();
     mark(document.querySelector(".conference-feature-media"),"r-rise",0);
@@ -4938,7 +5295,7 @@ html.cf-step-lock{overflow:hidden}
       var secObs=new IntersectionObserver(function(en){
         if(navJump) return;                 /* held for the flight — see below */
         en.forEach(function(e){ e.target.classList.toggle("sec-on", e.isIntersecting); });
-      },{rootMargin:"-30% 0px -30% 0px", threshold:0});
+      },{rootMargin:"-5% 0px -5% 0px", threshold:0});
       qsa("section:not(.hero)").forEach(function(s){ secObs.observe(s); });
     } else {
       qsa("section").forEach(function(s){ s.classList.add("sec-on"); });
@@ -4995,114 +5352,18 @@ html.cf-step-lock{overflow:hidden}
       revealEls.forEach(function(el){ el.classList.add("in"); });
     }
 
-    /* ---- nav jumps resolve ON ARRIVAL, not in mid-flight -------------------
-       A nav click glides the page a long way — bottom to top is the whole
-       document. Both observers above fire the moment the destination crosses
-       the viewport edge, which is early in that glide, so the banner used to
-       play its entrance while the page was still travelling at speed and was
-       fully resolved before it landed.
-       So the reveals are HELD for the flight and released once the glide
-       settles. The destination then arrives blank and resolves, which is the
-       point of having an entrance at all. */
-    var navJump=false, jumpPoll=null, jumpFail=null;
-    function releaseJump(){
-      if(!navJump) return;
-      navJump=false;
-      if(jumpPoll){ clearInterval(jumpPoll); jumpPoll=null; }
-      if(jumpFail){ clearTimeout(jumpFail); jumpFail=null; }
-      window.removeEventListener("wheel",releaseJump);
-      window.removeEventListener("touchstart",releaseJump);
-      window.removeEventListener("keydown",releaseJump);
-      if(neuro && neuro.hurry) neuro.hurry(false);   /* dolly back to lazy */
-      /* The entrance after a jump is SLOWER than an ordinary scroll reveal —
-         it fades in gently once the camera has landed,
-         rather than snapping in as it does when you simply scroll a section
-         into view. The class carries that and is taken off again afterwards,
-         so normal scrolling keeps its quick reveals.
-         ⚠️ It goes on BEFORE the observers are re-armed below, or the first
-         frame of the fade uses the fast timing. */
-      var r0=document.documentElement;
-      r0.classList.add("jump-slow");
-      setTimeout(function(){ r0.classList.remove("jump-slow"); }, JUMP_SLOW_MS);
-      /* ⚠️ An IntersectionObserver will NOT re-fire on its own here — nothing
-         has moved since its last callback, which we ignored. Re-observing is
-         what replays the current state, and without it the destination simply
-         stays hidden. */
-      if(secObs) qsa("section:not(.hero)").forEach(function(s){ secObs.unobserve(s); secObs.observe(s); });
-      onScroll();                         /* resolve stable reveal boxes at arrival */
-      /* Re-check only the landing section after a navigation jump. */
-      if(auraObserver) qsa("section[id]").forEach(function(el){auraObserver.unobserve(el);auraObserver.observe(el);});
-    }
-    /* ⚠️ THE REVEALS WAIT FOR THE CAMERA, NOT FOR THE SCROLLBAR.
-       Waiting on the scroll position alone was not enough: the text still
-       arrived well before the animation transition had finished. The
-       scrollbar stops almost at once;
-       the background does not. The dolly eases 2.8% of the REMAINING distance
-       per frame, and a jump from the finale back to the top asks it to travel
-       CD ~34 -> 1, so it is still visibly flying for seconds afterwards.
-
-       JUMP_SETTLED is "the camera has stopped" as a |CDt-CD| residual. The
-       text waits for that, then fades in slowly under `html.jump-slow`.
-
-       Two earlier versions were tried and rejected, both worth not repeating:
-       a fixed 2s lead (wrong, because transition length varies with travel
-       distance AND frame rate, so the same 2s is most of a short move and a
-       sliver of a long one), then a fraction of the duration — 1/3 — which
-       was proportionally right but still had the text arriving over a camera
-       that was visibly still moving. The answer was to make the
-       CAMERA finish sooner (see camK(), which accelerates during a jump) and
-       let the text follow it rather than race it. */
-    var JUMP_SETTLED=0.02, JUMP_SLOW_MS=2600;
-    function nowMs2(){ return (window.performance&&performance.now)?performance.now():Date.now(); }
+    /* Keep content available during navigation. The camera can settle independently. */
+    var navJump=false, jumpFail=null;
     function beginJump(){
-      if(reduce || !pre) return;            /* no glide, nothing to wait for */
-      navJump=true;
-      /* Watch the real scroll position rather than guessing a duration: how
-         long the glide takes depends on how far it has to go and on the
-         browser. Two quiet ticks (~100ms) means it has stopped. */
-      /* tell the dolly to accelerate for the duration of this jump */
-      if(neuro && neuro.hurry) neuro.hurry(true);
-      var last=-1, still=0, prevR=-1, flat=0;
-      if(jumpPoll) clearInterval(jumpPoll);
-      jumpPoll=setInterval(function(){
-        var y=window.scrollY||window.pageYOffset, r;
-        still = (Math.abs(y-last)<1.5) ? still+1 : 0;
-        last=y;
-        if(still<2) return;                            /* still gliding */
-        /* the page has arrived — now wait for the camera to actually land */
-        if(!neuro || !neuro.settle){ releaseJump(); return; }
-        r=neuro.settle();
-        if(r<=JUMP_SETTLED){ releaseJump(); return; }  /* camera has landed */
-        if(prevR>0 && r<prevR){
-          flat=0;
-        } else if(prevR>0 && ++flat>=8){
-          /* not shrinking any more — something else is driving the camera and
-             there is no finish to wait for. Don't hold the page hostage. */
-          releaseJump(); return;
-        }
-        prevR=r;
-      },50);
-      /* Fail-safe: content must never stay held if the glide is interrupted or
-         the camera never settles.
-         ⚠️ It must stay WELL clear of the legitimate wait, or it stops being a
-         safety net and silently becomes the thing deciding when text appears.
-         Measured bottom-to-top in Edge: scroll arrives at 1.6s, the camera
-         needs ~8.9s all told (the finale runs at ~30fps, not 60), and the
-         release lands at 5.9s. 7000 was close enough to that to have cut the
-         effect short on any slower machine. */
-      if(jumpFail) clearTimeout(jumpFail);
-      jumpFail=setTimeout(releaseJump,14000);
-      /* ⚠️ The wait is now seconds long, so the visitor can easily scroll
-         during it. If they take over, they have interrupted the jump — give
-         them their content back at once rather than holding it for a camera
-         move they are no longer watching. (Removed again in releaseJump; not
-         `once:true`, because a listener that never fires would otherwise
-         survive to the next jump.) */
-      window.addEventListener("wheel",releaseJump,{passive:true});
-      window.addEventListener("touchstart",releaseJump,{passive:true});
-      window.addEventListener("keydown",releaseJump);
+      if(reduce||!pre)return;
+      if(neuro&&neuro.hurry)neuro.hurry(true);
+      document.documentElement.classList.add("jump-slow");
+      clearTimeout(jumpFail);
+      jumpFail=setTimeout(function(){
+        if(neuro&&neuro.hurry)neuro.hurry(false);
+        document.documentElement.classList.remove("jump-slow");
+      },1550);
     }
-
     /* Anchor clicks keep their smooth glide.
        This used to come free from `html{scroll-behavior:smooth}`, but that
        property also governs SNAP scrolling, and a long animated snap ate the
@@ -5117,7 +5378,7 @@ html.cf-step-lock{overflow:hidden}
       var el=document.getElementById(id);
       if(!el) return;
       e.preventDefault();
-      beginJump();                          /* hold the reveals for the flight */
+      beginJump();
       el.scrollIntoView({behavior: reduce ? "auto" : "smooth", block:"start"});
       /* keeping the hash in the address bar is a nicety, and on a file:// page
          (which is how this file is usually opened) the origin is null and Chrome
@@ -7335,23 +7596,26 @@ html.cf-step-lock{overflow:hidden}
      renderers.                                                              */
   (function(){
     var cv=document.getElementById("introVeil"), root=document.documentElement, done=false;
+    var skipEvents=["wheel","pointerdown","touchstart","keydown"];
     function finish(){
-      if(done) return; done=true;
-      root.classList.remove("intro-lock");/* page is scrollable again */
-      /* Outgrowth began back at impact, so only the remainder is left to wait
-         for. Once the arbor is complete the cell starts turning and the hero
-         fades in alongside it. If the wave never ran, start growth now. */
-      if(!growStart) growStart=nowMs();
-      var left=Math.max(0, GROW_MS-(nowMs()-growStart));
-      setTimeout(function(){
-        introRunning=false; wakeStart=nowMs();
-        root.classList.remove("hero-hold");
-      }, left);
-      if(cv && cv.parentNode) cv.parentNode.removeChild(cv);
+      if(done)return;
+      done=true;
+      skipEvents.forEach(function(type){ window.removeEventListener(type,skipIntro,true); });
+      root.classList.remove("hero-hold","intro-lock");
+      if(introRunning){
+        introRunning=false;
+        wakeStart=nowMs();
+        try { localStorage.setItem("campanucci.intro.seen.v1","seen"); } catch(_){}
+      }
+      if(cv && cv.parentNode)cv.remove();
     }
-    setTimeout(finish,9000);            /* never leave a visitor stuck behind the veil */
-    if(!cv){ finish(); return; }
-    if(reduce){ finish(); return; }     /* reduced motion: skip the sequence entirely */
+    function skipIntro(e){
+      if(e.type==="keydown"&&![" ","Enter","Escape","Tab","ArrowDown","PageDown","End"].includes(e.key)) return;
+      finish();
+    }
+    if(!cv||!introRunning){finish();return;}
+    skipEvents.forEach(function(type){ window.addEventListener(type,skipIntro,{capture:true,passive:true}); });
+    setTimeout(finish,5000);
     var x=cv.getContext("2d");
     if(!x){ finish(); return; }
 
@@ -7475,7 +7739,7 @@ html.cf-step-lock{overflow:hidden}
       x.fillStyle=g; x.beginPath(); x.arc(cx,cy,outer,0,6.2832); x.fill();
     }
 
-    var HOLD=320, FALL=920, RIPPLE=2000;
+    var HOLD=120, FALL=740, RIPPLE=1460;
     function frame(now){
       if(done) return;
       var t=now-t0, cx=W*0.5, cy=H*0.5;
@@ -7496,7 +7760,7 @@ html.cf-step-lock{overflow:hidden}
       /* impact — the wave spreads and peels the veil open behind its crest.
          The cells start growing from this moment, so the arbor is already
          extending inside the area the wave has uncovered. */
-      if(!growStart) growStart=nowMs();
+      if(!growStart){growStart=nowMs();root.classList.remove("hero-hold");}
       var rp=Math.min(1,(t-HOLD-FALL)/RIPPLE),
           rad=(1-Math.pow(1-rp,2.4))*maxR,
           fade=Math.max(0,1-rp*0.85);
@@ -7713,6 +7977,7 @@ html.cf-step-lock{overflow:hidden}
     lens.style.backgroundSize=g.bw+'px '+g.bh+'px';lens.style.backgroundPosition=g.bx+'px '+g.by+'px';
   }
   function scheduleLens(){if(!lensFrame)lensFrame=requestAnimationFrame(drawLens);}
+  stage.focusLandmark = function(x,y){px=clamp(x,0,1);py=clamp(y,0,1);scheduleLens();};
   function point(e){
     var rect=stage.getBoundingClientRect(),g=lensGeometry(rect.width,rect.height,original.naturalWidth,original.naturalHeight,px,py,Number(zoom.value));if(!g)return;
     px=clamp((e.clientX-rect.left-g.ox)/g.pw,0,1);py=clamp((e.clientY-rect.top-g.oy)/g.ph,0,1);scheduleLens();
@@ -8466,7 +8731,7 @@ var CF_STORY = {
   function closeChapterInfo(){if(chapterDialog.open){if(chapterDialog.close)chapterDialog.close();else chapterDialog.removeAttribute('open');}}
   chapterInfoButton.addEventListener('click',function(){
     var ch=data.chapters[Math.max(0,chapter)];chapterDialogTitle.textContent=ch.title;chapterDialogBody.replaceChildren();
-    [ch.body,ch.note,ch.status].forEach(function(text){if(!text)return;var p=document.createElement('p');p.textContent=text;chapterDialogBody.appendChild(p);});
+    [byId('cfChapterBody').textContent,ch.note,ch.status].forEach(function(text){if(!text)return;var p=document.createElement('p');p.textContent=text;chapterDialogBody.appendChild(p);});
     if(chapterDialog.showModal)chapterDialog.showModal();else chapterDialog.setAttribute('open','');
     document.getElementById('cfChapterDetailsClose').focus({preventScroll:true});
   });
@@ -8482,7 +8747,63 @@ var CF_STORY = {
      here; change the chapter's "body" in CF_STORY instead. (The static
      .cf-static-fallback list in the markup is the only other copy, and it is
      only shown when this script cannot run.) */
+
   var bodies=data.chapters.map(function(chapter){return chapter.body;});
+  var brief=[
+    'We compare cells and tissues to see where CF changes begin.',
+    'Do CF or CFTR modulators change how nerves and the gut lining communicate?',
+    'We compare muscle contraction, intestinal movement and whole-animal transit.',
+    'We study modulator effects in neurons, brain slices and human brain organoids.',
+    'We plan to study how nerves and heart muscle interact in CF.'
+  ];
+  var gutActions=root.querySelector('.cf-mode'), gutButtons=gutActions.querySelectorAll('button');
+  var gutView='joint', gutChapter=data.chapters.findIndex(function(ch){return ch.id==='gut';});
+  function showGutMode(view){
+    gutView=view;
+    var apart=view==='apart', ch=data.chapters[gutChapter];
+    root.dataset.gutView=view;
+    gutButtons.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.cfMode===view));});
+    put('cfChapterBody',apart
+      ? 'We study sensory neurons, enteric neurons and intestinal organoids separately. Can we detect a change in a single model before combining it with the others?'
+      : 'Our gut-on-a-chip brings DRG sensory neurons, enteric neurons and intestinal organoids together. Do CF or CFTR modulators change how nerves and the gut lining communicate?');
+    put('cfBrief',apart?'What changes can we detect in each culture on its own?':brief[gutChapter]);
+    put('cfStageCaption',apart?'The three models can be studied independently. Select a specimen to explore its role.':ch.caption);
+  }
+  gutButtons.forEach(function(button){
+    button.addEventListener('click',function(){
+      if(chapter!==gutChapter||gutView===button.dataset.cfMode)return;
+      showGutMode(button.dataset.cfMode);
+      put('cfJourneyAnnouncement',byId('cfBrief').textContent);
+    });
+  });
+  function updateChapterControls(index){
+    delete root.dataset.cfBeat;
+    if(index!==gutChapter&&gutActions.contains(document.activeElement))buttons[index+1].focus({preventScroll:true});
+    gutActions.hidden=index!==gutChapter;
+    byId('cfExploreCue').hidden=index===gutChapter;
+    if(index===gutChapter)showGutMode('joint');
+    else{
+      delete root.dataset.gutView;
+      put('cfBrief',brief[Math.max(0,index)]);
+    }
+  }
+  // Highlight only the relationships currently being inspected. The existing
+  // detail dialog and its keyboard handling still own actual specimen selection.
+  function lightNeighbors(id){
+    wires.querySelectorAll('.cfj-wire-group[data-cfj-active="true"] path').forEach(function(path){
+      path.classList.toggle('cf-muted-wire',!!id && path.dataset.cfjFrom!==id && path.dataset.cfjTo!==id);
+    });
+  }
+  host.addEventListener('pointerover',function(e){
+    var node=e.target.closest('[data-cf-specimen]');
+    if(node&&e.pointerType!=='touch')lightNeighbors(node.dataset.cfSpecimen);
+  });
+  host.addEventListener('pointerout',function(e){
+    var node=e.target.closest('[data-cf-specimen]');
+    if(node&&!node.contains(e.relatedTarget))lightNeighbors('');
+  });
+  host.addEventListener('focusin',function(e){lightNeighbors(e.target.dataset.cfSpecimen);});
+  host.addEventListener('focusout',function(){lightNeighbors('');});
   [['scg','main'],['ens','left'],['intestinal','right']].forEach(function(pair){
     var photo=intro.querySelector('.cine-photo-'+pair[1]);if(!photo)return;
     var m=data.models[pair[0]],image=photo.querySelector('img'),preview=m.video?(m.poster||m.image):m.image;
@@ -8776,7 +9097,7 @@ function createCFDetailMotion(options){
     });
     function totalHeight(rows){return rows.reduce(function(sum,row){return sum+row.height;},0)+gap*(rows.length-1)+pad*2;}
     if(animated){
-      var artSize=56;
+      var artSize=Math.min(88,Math.floor(width/3)-19);
       chapterRows.forEach(function(rows){artSize=Math.min(artSize,Math.floor((height-totalHeight(rows))/rows.length));});
       artSize=Math.max(32,artSize);stage.style.setProperty('--cfj-phone-art-size',artSize+'px');
       chapterRows.forEach(function(rows){rows.forEach(function(row){row.height+=artSize;});});
@@ -8793,6 +9114,10 @@ function createCFDetailMotion(options){
     phoneLayouts=chapterRows.map(function(rows){
       var points={},needed=totalHeight(rows),canvasHeight=animated?phoneCanvasHeight:needed;
       var rowGap=gap+(rows.length>1?(canvasHeight-needed)/(rows.length-1):0),top=pad+(rows.length===1?(canvasHeight-needed)/2:0);
+      if(animated&&rows.length===2){
+        var comfortableGap=Math.min(rowGap,Math.max(48,canvasHeight*.19));
+        top+=(rowGap-comfortableGap)/2;rowGap=comfortableGap;
+      }
       rows.forEach(function(row){
         row.items.forEach(function(item){
           var half=item.width/2;
@@ -8811,7 +9136,19 @@ function createCFDetailMotion(options){
   function nodeState(id,index,width,height){
     var ch=data.chapters[index],at=ch.models.indexOf(id),compact=width<450,scale=index===0?1:(compact?(index===3?(height<330?1.28:1.45):(index===4?(height<330?1.15:1.3):(height<330?1.38:1.6))):(index===4?1.35:1.55));
     if(phone.matches && at>=0 && phoneLayouts[index])return Object.assign({},phoneLayouts[index].points[id]);
-    if(at>=0){var p=positions(index,compact)[at];return{x:p[0]*width/100,y:p[1]*height/100,scale:scale,opacity:1,angle:0};}
+    
+    if(at>=0){
+      var p=positions(index,compact)[at],x=p[0]*width/100,y=p[1]*height/100;
+      if(index===4&&!compact&&p[1]===18)y=height*.23;
+      var pad=5, n=nodes[id], nw=n.offsetWidth, nh=n.offsetHeight;
+      var rowRoom=(index===0 ? .31 : .44)*height;
+      if(!phone.matches&&nw&&nh){
+        scale=Math.min(scale,(Math.min(x,width-x)-pad)*2/nw,
+          (Math.min(y,height-y)-pad)*2/nh,rowRoom/nh);
+        if(index===gutChapter)scale=Math.min(scale,(width/3-4)/nw);
+      }
+      return {x:x,y:y,scale:Math.max(.48,scale),opacity:1,angle:0};
+    }
     if(id==='brainSlice')return{x:width*.5,y:height*1.18,scale:.6,opacity:0,angle:0};
     var order=Object.keys(data.models).indexOf(id),side=order%2?-1:1;
     return{x:width*(side<0?-.16:1.16),y:height*(.18+(order%3)*.3),scale:.38,opacity:0,angle:side*10};
@@ -8903,7 +9240,15 @@ function createCFDetailMotion(options){
     sharedIds.forEach(function(id){var t=geometry.targets[id];key.push(t.x,t.y,t.width,t.height);});
     key=key.join('|');var changed=key!==lastGeometry;lastGeometry=key;lastWidth=width;lastHeight=height;
     if(changed){
+      
       var boxes=mode==='static'?[]:readFlights(),css='';
+      // Keep the same mounted specimens, with an independent translation layer
+      // above the native scroll timeline for the two comparison states.
+      data.chapters[gutChapter].models.forEach(function(id,j){
+        var pose=nodeState(id,gutChapter,width,height), el=nodes[id];
+        el.style.setProperty('--cf-apart-x',(width*[1/6,5/6,1/2][j]-pose.x)+'px');
+        el.style.setProperty('--cf-apart-y',(height*.5-pose.y)+'px');
+      });
       Object.keys(nodes).forEach(function(id){
         var s=nodeState(id,0,width,height),name='cfj-node-'+id;
         css+='@keyframes '+name+'{'+libraryFrames(id,s,width,height);
@@ -8917,7 +9262,7 @@ function createCFDetailMotion(options){
         var enter=index===0?0:holds[index]-.035,exit=index===4?1:ends[index];
         css+='@keyframes cfj-wires-'+index+'{0%{opacity:0}'+(Math.max(.001,enter-.01)*100)+'%{opacity:0}'+(enter*100)+'%{opacity:1}'+(exit*100)+'%{opacity:1}'+(Math.min(1,exit+.035)*100)+'%{opacity:0}100%{opacity:'+(index===4?1:0)+'}}';
         ch.links.forEach(function(link,linkIndex){var a=connectionPoint(link[0],index,width,height),b=connectionPoint(link[1],index,width,height);
-          var radius=phone.matches?nodes[link[0]].querySelector('.cfj-node-art').offsetWidth/2+6:(width<450?30:52)*a.scale;
+          var radius=nodes[link[0]].querySelector('.cfj-node-art').offsetWidth*a.scale/2;
           var d=curve(a,b,radius),planned=link[2]==='planned'?' is-planned':'';
           ['cfj-link-underlay','cfj-link','cfj-signal'].forEach(function(kind){
             var path=svg('path',{d:d,'class':kind+planned,pathLength:100,'data-cfj-from':link[0],'data-cfj-to':link[1]});
@@ -8950,7 +9295,7 @@ function createCFDetailMotion(options){
     });
   }
   function activate(index,announce){
-    if(index===chapter)return;var previous=chapter;chapter=index;currentStop=index+1;
+    if(index===chapter)return;lightNeighbors('');var previous=chapter;chapter=index;currentStop=index+1;
     stage.scrollTop=0; // Each chapter, including the returning photo flight, starts aligned.
     panel.setAttribute('aria-hidden',String(index<0));
     var hideIntro=mode!=='static'&&index>=0;
@@ -8964,6 +9309,7 @@ function createCFDetailMotion(options){
       var ch=data.chapters[Math.max(0,index)];
       put('cfChapterKicker',ch.kicker);put('cfChapterTitle',ch.title);put('cfChapterBody',bodies[Math.max(0,index)]);put('cfChapterNote',ch.note);put('cfChapterStatus',ch.status);put('cfStageCaption',ch.caption);
       stage.dataset.chapter=ch.id;
+      updateChapterControls(index);
       if(index>=0&&ch.models.indexOf(selected)<0)selected=ch.defaultModel;
     }
     Object.keys(nodes).forEach(function(id){
@@ -8974,7 +9320,7 @@ function createCFDetailMotion(options){
       if(media[id]&&data.models[id].video){media[id].hidden=index<1;nodes[id].classList.toggle('has-media',index>0);}
     });
     buttons.forEach(function(b,i){b.setAttribute('aria-current',i===currentStop?'step':'false');b.setAttribute('aria-pressed',String(i===currentStop));});
-    put('cfJourneyPosition',String(phone.matches&&mode==='static'?Math.max(0,index)+1:currentStop+1).padStart(2,'0')+' / '+String(phone.matches&&mode==='static'?data.chapters.length:stops.length).padStart(2,'0')+' · '+(index<0?'A closer look':data.chapters[index].nav));
+    put('cfJourneyPosition',index<0?'In focus · Cystic fibrosis':String(index+1).padStart(2,'0')+' / '+String(data.chapters.length).padStart(2,'0')+' · '+data.chapters[index].nav);
     if(announce)put('cfJourneyAnnouncement',index<0?'A closer look':data.chapters[index].nav);
     enterCopy(previous,index);if(mode==='static'){if(phone.matches)layout();paintStatic();journeyTrack.paint(progress);}mediaVisibility();
   }
@@ -8982,7 +9328,16 @@ function createCFDetailMotion(options){
   function applyProgress(p,announce){
     progress=clamp(p);
     if(mode==='fallback'){root.style.setProperty('--cfj-p',progress.toFixed(5));intro.style.setProperty('--cine-p',clamp(progress/.20).toFixed(5));}
+    
     activate(chapterAt(progress),announce);journeyTrack.paint(progress);
+    // A single prologue with three photographic beats, outside the five chapters.
+    if(chapter<0){
+      var beat=progress<.054?0:progress<.138?1:2;
+      if(root.dataset.cfBeat!==String(beat)){
+        root.dataset.cfBeat=String(beat);
+        put('cfJourneyPosition',['In focus · Cystic fibrosis','In focus · A single neuron','In focus · Meet the models'][beat]);
+      }
+    }
   }
   function measure(){topInset=parseFloat(getComputedStyle(pin).top)||0;travel=Math.max(1,root.offsetHeight-pin.offsetHeight);layout();journeyTrack.measure();}
   function render(){
@@ -9012,8 +9367,8 @@ function createCFDetailMotion(options){
       e.preventDefault();scrollToStop(to,true);
     });
   });
-  function routeLibrary(immediate){
-    scrollToStop(1,false,immediate);
+  function routeLibrary(immediate,gut){
+    scrollToStop(gut?2:1,false,immediate);
     if(mode==='static'&&!immediate&&typeof panel.scrollIntoView==='function')panel.scrollIntoView({block:'start',behavior:reduce.matches?'auto':'smooth'});
   }
   // Links into the diagram target its library stop, including a direct URL fragment.
@@ -9067,9 +9422,10 @@ function createCFDetailMotion(options){
   // A direct fragment must land after the browser and introductory veil settle.
   // Keep these temporary hooks bounded and yield immediately to user interaction.
   var cancelInitialRoute=null;
+  function isCFRouting(){return location.hash==='#cfStory'||location.hash==='#cf-gut';}
   function coordinateInitialRoute(){
     if(cancelInitialRoute)cancelInitialRoute();
-    if(location.hash!=='#cfStory')return;
+    if(!isCFRouting())return;
     var pending=true,ready=document.readyState==='complete',initialFrame=0,deadline=0,poll=0;
     var html=document.documentElement,lockObserver=null;
     var inputs=['wheel','touchstart','pointerdown','keydown','click'];
@@ -9086,9 +9442,9 @@ function createCFDetailMotion(options){
     function canLand(){return pending&&ready&&!document.hidden&&!html.classList.contains('intro-lock');}
     function land(){
       initialFrame=0;
-      if(location.hash!=='#cfStory'){cleanup();return;}
+      if(!isCFRouting()){cleanup();return;}
       if(!canLand())return;
-      cleanup();routeLibrary(true);
+      cleanup();routeLibrary(true,location.hash==='#cf-gut');
     }
     function check(){
       if(!canLand()||initialFrame)return;
@@ -9099,7 +9455,7 @@ function createCFDetailMotion(options){
       });
     }
     function pageReady(){ready=true;check();}
-    function hashChanged(){if(location.hash!=='#cfStory')cleanup();}
+    function hashChanged(){if(!isCFRouting())cleanup();}
     cancelInitialRoute=cleanup;
     window.addEventListener('load',pageReady);window.addEventListener('pageshow',pageReady);
     window.addEventListener('hashchange',hashChanged);document.addEventListener('visibilitychange',check);
@@ -9110,7 +9466,7 @@ function createCFDetailMotion(options){
     check();
   }
   coordinateInitialRoute();
-  window.addEventListener('hashchange',function(){if(location.hash==='#cfStory')coordinateInitialRoute();else if(cancelInitialRoute)cancelInitialRoute();});
+  window.addEventListener('hashchange',function(){if(isCFRouting())coordinateInitialRoute();else if(cancelInitialRoute)cancelInitialRoute();});
   root.addEventListener('click',mediaVisibility);
 })();
 
@@ -9920,6 +10276,395 @@ function createCFDetailMotion(options){
 })();
 
 
+
+</script>
+<script>
+/* Read the site's own method cards, including media, captions and links. */
+(() => {
+  'use strict';
+  const grid = document.getElementById('techGrid');
+  if (!grid || grid.classList.contains('bench-viewer')) return;
+  const cards = Array.from(grid.querySelectorAll('.tech'));
+  if (!cards.length || cards.some(c => !c.querySelector('.r2-tech-figure') || !c.querySelector('.r2-tech-copy a'))) return;
+  function make(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  }
+  function button(label, css, text) {
+    const b = make('button',css,text);
+    b.type = 'button';
+    b.setAttribute('aria-label',label);
+    return b;
+  }
+  const style = make('style');
+  style.textContent = `
+    #techniques .sec-head .r2-section-hint {display:none}
+    #techniques .sec-head {margin-bottom:20px}
+    @media(min-width:1000px) {
+      #techniques .sec-head {display:grid;grid-template-columns:1.45fr 1fr;column-gap:6%;align-items:center;background:var(--review-card);padding:22px 28px}
+      #techniques .sec-head .eyebrow {grid-column:1}
+      #techniques .sec-head h2 {grid-column:1;max-width:30ch;font-size:clamp(32px,2.8vw,44px)!important}
+      #techniques .sec-head p[data-c="techniques.intro"] {grid-area:1/2/3/3;margin:0;max-width:45ch}
+    }
+    #techGrid.bench-viewer {display:grid;grid-template-columns:minmax(220px,23%) minmax(0,1fr);align-items:stretch;gap:16px}
+    #techGrid .bench-list,#techGrid .bench-display {background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--hair);border-radius:12px;min-width:0}
+    #techGrid .bench-list {padding:7px;display:grid;grid-auto-rows:minmax(50px,1fr);gap:3px}
+    #techGrid .bench-mobile {display:none}
+    #techGrid .bench-item,#techGrid .bench-arrow,#techGrid .bench-switch {cursor:pointer;background:transparent;color:var(--sub);border:1px solid transparent;border-radius:7px;font:500 15px/1.35 var(--sans);transition:background .2s,color .2s}
+    #techGrid .bench-item {display:flex;text-align:left;align-items:center;gap:13px;padding:10px 12px}
+    #techGrid .bench-item svg {flex:0 0 21px;width:21px;height:21px;color:var(--accent-ink)}
+    #techGrid .bench-item:hover,#techGrid .bench-arrow:hover {background:var(--panel-soft);color:var(--fg)}
+    #techGrid .bench-item[aria-pressed="true"] {background:color-mix(in srgb,var(--accent) 15%,var(--panel));color:var(--fg);border-color:color-mix(in srgb,var(--accent-ink) 55%,transparent)}
+    #techGrid .bench-item[aria-pressed="true"]::after {content:"";width:6px;height:6px;border-radius:50%;background:var(--accent-ink);margin-left:auto;flex-shrink:0}
+    #techGrid .bench-display {display:grid;grid-template-columns:minmax(0,1.38fr) minmax(280px,1fr);overflow:hidden}
+    #techGrid .bench-scene {position:relative;min-width:0;isolation:isolate;background:#090a0d}
+    #techGrid .bench-media {position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;margin:0;overflow:hidden}
+    #techGrid .bench-media[hidden],#techGrid .bench-switch[hidden] {display:none}
+    #techGrid .bench-media img,#techGrid .bench-media video {display:block;width:100%;height:100%;min-height:0;min-width:0;object-fit:cover;object-position:var(--tech-position,50% 50%)}
+    #techGrid .bench-media video {object-fit:contain}
+    #techGrid .bench-media .r2-tech-symbol {height:100%;color:#d5c3a3}
+    #techGrid .bench-media .r2-tech-symbol svg {width:98px;height:98px;stroke-width:1.1}
+    #techGrid .bench-media figcaption {padding:13px 18px;font:500 13px/1.45 var(--sans);color:#e2e3e7;background:#121418}
+    #techGrid .bench-open {position:absolute;inset:0;cursor:zoom-in;color:#fff;background:transparent;border:0;padding:0}
+    #techGrid .bench-open span {position:absolute;right:12px;top:12px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#0a0c10c7;border:1px solid #ffffff40;font:22px/1 var(--sans);transition:transform .2s}
+    #techGrid .bench-open:hover span {transform:scale(1.07)}
+    #techGrid .bench-open:focus-visible {outline-offset:-4px;outline:3px solid #f9dba4}
+    #techGrid .bench-notes {display:grid;min-width:0;padding:clamp(22px,2.3vw,38px);align-items:center}
+    #techGrid .bench-note {grid-area:1/1;min-width:0;visibility:hidden;pointer-events:none}
+    #techGrid .bench-note.is-current {visibility:visible;pointer-events:auto}
+    #techGrid .bench-count {color:var(--accent-ink);font:600 11px/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+    #techGrid .bench-note h3 {font:400 clamp(26px,2.2vw,34px)/1.1 var(--serif);letter-spacing:-.035em;color:var(--fg);margin:14px 0}
+    #techGrid .bench-note p {font:400 15px/1.6 var(--sans);color:var(--sub);max-width:60ch}
+    #techGrid .bench-note p+p {margin-top:12px}
+    #techGrid .bench-switch {display:block;min-height:44px;margin-top:16px;padding:10px 13px;border-color:var(--accent-ink);color:var(--accent-ink);font-size:14px}
+    #techGrid .bench-switch:hover {background:var(--panel-soft)}
+    #techGrid .bench-note a {font-size:14px;min-height:44px;margin-top:16px}
+    #bench-full {padding:0;border:1px solid #484a50;color:#f7f4ed;background:#101114;border-radius:12px;margin:auto;width:max-content;max-width:94vw;max-height:94dvh}
+    #bench-full::backdrop {background:#05070bed}
+    #bench-full img {display:block;max-width:92vw;max-height:76dvh;object-fit:contain;margin:auto}
+    #bench-full div {display:flex;gap:20px;align-items:center;justify-content:space-between;font:500 14px/1.45 var(--sans);padding:10px 16px}
+    #bench-full button {cursor:pointer;background:transparent;border:1px solid #676a70;color:#fff;border-radius:6px;min-width:44px;min-height:44px;font:22px/1 var(--sans)}
+    @media(max-width:1140px) {
+      #techGrid .bench-display {grid-template-columns:1fr;grid-template-rows:minmax(280px,1fr) auto}
+      #techGrid .bench-notes {padding:22px 24px}
+      #techGrid .bench-note h3 {margin:9px 0}
+      #techGrid .bench-note a {margin-top:8px}
+    }
+    @media(max-width:790px) {
+      #techGrid.bench-viewer {grid-template-columns:minmax(0,1fr);gap:10px}
+      #techGrid .bench-list {display:none}
+      #techGrid .bench-mobile {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:stretch}
+      #techGrid .bench-arrow,#techGrid .bench-mobile select {background:var(--panel);border:1px solid var(--hair);border-radius:7px;min-height:46px;min-width:0;color:var(--fg);padding:0}
+      #techGrid .bench-arrow {font-size:20px;color:var(--accent-ink)}
+      #techGrid .bench-mobile select {cursor:pointer;font:500 16px/1.35 var(--sans);padding:0 5px}
+      #techGrid .bench-display {grid-template-rows:clamp(226px,66vw,340px) auto}
+      #techGrid .bench-notes {padding:20px 18px 12px}
+      #techGrid .bench-media figcaption {font-size:12px;padding:11px 14px}
+      #techGrid .bench-note:not(.is-current) {display:none}
+      #techniques .sec-head {padding:18px;margin-bottom:16px}
+    }
+    @media(max-width:390px) {
+      #techniques>.wrap {padding:20px 12px}
+      #techGrid .bench-mobile select {padding:0 2px}
+    }
+    @media(prefers-reduced-motion:reduce){#techGrid.bench-viewer * {transition:none!important}}
+  `;
+  document.head.append(style);
+  const list = make('div','bench-list'), mobile = make('div','bench-mobile');
+  list.setAttribute('role','group');
+  list.setAttribute('aria-label','Choose a technique');
+  const prev = button('Previous technique','bench-arrow','←');
+  const next = button('Next technique','bench-arrow','→');
+  const select = make('select');
+  select.setAttribute('aria-label','Choose a technique');
+  mobile.append(prev,select,next);
+  const display = make('div','bench-display'), scene=make('div','bench-scene'), notes=make('div','bench-notes');
+  display.append(scene,notes);
+  notes.setAttribute('aria-live','polite');
+  notes.setAttribute('aria-atomic','true');
+  const viewer=make('dialog'), full=make('img'), bar=make('div'), caption=make('span'), close=button('Close photograph','','×');
+  viewer.id='bench-full';
+  viewer.setAttribute('aria-label','Technique photograph');
+  bar.append(caption,close);
+  viewer.append(full,bar);
+  document.body.append(viewer);
+  close.addEventListener('click',()=>viewer.close());
+  viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  let active=-1;
+  const items=cards.map((card,i)=>{
+    const name=card.querySelector('h3').textContent;
+    const tab=button(name,'bench-item',name);
+    const icon=card.querySelector('.ic svg');
+    if (icon) { icon.setAttribute('aria-hidden','true'); tab.prepend(icon); }
+    list.append(tab);
+    select.add(new Option(name,i));
+    const detail=card.querySelector('.r2-tech-detail');
+    const media=Array.from(detail.querySelectorAll('figure'));
+    media.forEach(figure=>{
+      figure.className='bench-media';
+      figure.hidden=true;
+      const image=figure.querySelector('img');
+      if(image) {
+        const open=button('Enlarge '+image.alt,'bench-open');
+        open.append(make('span','','↗'));
+        open.addEventListener('click',()=>{
+          full.src=image.src;
+          full.alt=caption.textContent=image.alt;
+          viewer.showModal();
+        });
+        figure.append(open);
+      }
+      scene.append(figure);
+    });
+    const note=make('div','bench-note');
+    const summary=card.querySelector('p').textContent;
+    const focus=detail.querySelector('.r2-tech-copy p:last-of-type').textContent;
+    const count=String(i+1).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0');
+    note.append(make('div','bench-count','Technique '+count),make('h3','',name),make('p','',summary));
+    if (media.length>1) {
+      note.append(make('p','',focus.replace(/ Watch a segment contract in the video below the apparatus\.$/,'')));
+      const toggle=button('Watch contraction','bench-switch','▶  Watch contraction');
+      toggle.addEventListener('click',()=>{
+        const movie=media[1].hidden;
+        media[0].hidden=movie;
+        media[1].hidden=!movie;
+        const label=movie?'View apparatus':'Watch contraction';
+        toggle.setAttribute('aria-label',label);
+        toggle.textContent=movie?'←  View apparatus':'▶  Watch contraction';
+        if(!movie) media[1].querySelector('video').pause();
+      });
+      note.append(toggle);
+    } else if (focus!==summary && !/Cell & neuron culture/i.test(name)) {
+      note.append(make('p','',focus));
+    }
+    note.append(detail.querySelector('a'));
+    notes.append(note);
+    tab.addEventListener('click',()=>show(i));
+    tab.addEventListener('keydown',event=>{
+      const index={ArrowUp:i-1,ArrowDown:i+1,Home:0,End:cards.length-1}[event.key];
+      if(index===undefined) return;
+      event.preventDefault();
+      show(index);
+      items[active].tab.focus({preventScroll:true});
+    });
+    return {tab,detail,note,media};
+  });
+  function show(index) {
+    const chosen=(index+items.length)%items.length;
+    if(active===chosen)return;
+    const animate=active!==-1&&!reduce.matches;
+    active=chosen;
+    select.selectedIndex=chosen;
+    items.forEach(({tab,detail,note,media},i)=>{
+      const on=i===chosen;
+      tab.setAttribute('aria-pressed',String(on));
+      note.classList.toggle('is-current',on);
+      note.setAttribute('aria-hidden',String(!on));
+      // The original intersection observer checks detail.hidden before playing.
+      detail.hidden=!on;
+      media.forEach((figure,j)=>{
+        figure.hidden=!on||j!==0;
+        if(figure.hidden) figure.querySelector('video')?.pause();
+      });
+      const toggle=note.querySelector('.bench-switch');
+      if(toggle){toggle.textContent='▶  Watch contraction';toggle.setAttribute('aria-label','Watch contraction');}
+      if(on&&animate&&note.animate){
+        note.animate([{opacity:.45,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:310,easing:'ease-out'});
+        media[0].animate([{opacity:.6,transform:'scale(1.032)'},{opacity:1,transform:'scale(1)'}],{duration:420,easing:'cubic-bezier(.22,.75,.25,1)'});
+      }
+    });
+  }
+  prev.addEventListener('click',()=>show(active-1));
+  next.addEventListener('click',()=>show(active+1));
+  select.addEventListener('change',()=>show(select.selectedIndex));
+  grid.classList.add('bench-viewer');
+  grid.replaceChildren(list,mobile,display);
+  show(0);
+})();
+
+</script>
+<script>
+/* Awards · explore points of interest using the original lens and image pixels. */
+(() => {
+  'use strict';
+  const dialog = document.querySelector('#r2-explorer');
+  const stage = dialog?.querySelector('.r2-lens-stage');
+  if (!stage?.focusLandmark || !dialog.showModal) return;
+
+  // Coordinates refer to the full, uncropped award prints. Text follows the artists' captions.
+  const guides = {
+    'Co-culture.webp': [
+      ['Neuron', .238, .547, 'A sensory neuron sits on the left. Follow its bright green branches towards the swine airway organoid.'],
+      ['Neurite', .514, .404, 'Peripherin marks the neurites in green. This fine branch extends towards the edge of the organoid.'],
+      ['Organoid', .801, .319, 'Red actin reveals the structure of the airway organoid. The scattered blue dots are nuclei stained with DAPI.']
+    ],
+    'SCG.webp': [
+      ['Receptors', .589, .509, 'Two shades of blue mark receptors in this superior cervical ganglion neuron. Dark blue shows nicotinic receptors and light blue shows serotonin type 3 receptors.'],
+      ['Axons', .724, .224, 'Axons cross above the neuron, giving the image its eyelid-like contour. Pink marks lipid rafts in the membrane.'],
+      ['Vesicle', .131, .627, 'The tiny bright vesicle below and to the left of the neuron resembles a teardrop. It completes the illusion of a weeping eye.']
+    ]
+  };
+  const css = document.createElement('style');
+  css.textContent = `
+    #awardGrid .art-invite {justify-content:space-between;padding:10px 16px}
+    #awardGrid .art-invite .art-count {font:500 11px/1.3 var(--mono);color:var(--sub)}
+    #r2-explorer.art-open {width:min(1060px,calc(100% - 32px));padding:clamp(16px,2vw,26px);overscroll-behavior:contain}
+    #r2-explorer .r2-explorer-head {align-items:center;margin-bottom:16px}
+    #r2-explorer .r2-explorer-head h2 {max-width:44ch;text-wrap:pretty}
+    #r2-explorer .art-area {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(285px,1fr);align-items:center;gap:clamp(18px,3vw,36px)}
+    #r2-explorer .art-area .r2-lens-stage {height:auto;aspect-ratio:1;max-height:max(340px,calc(100dvh - 224px));width:100%;border:0;outline-offset:3px}
+    #r2-explorer .art-side {min-width:0}
+    #r2-explorer .art-name {font:600 11px/1.4 var(--mono);color:var(--accent-ink);letter-spacing:.16em;text-transform:uppercase;margin:0 0 14px}
+    #r2-explorer .art-points {display:grid;gap:8px}
+    #r2-explorer .art-target {display:flex;align-items:center;gap:12px;background:transparent;color:var(--fg);min-height:48px;cursor:pointer;border:1px solid var(--hair);border-radius:8px;padding:9px 12px;text-align:left;font:600 15px/1.35 var(--sans)}
+    #r2-explorer .art-target:hover {border-color:var(--accent-ink)}
+    #r2-explorer .art-target:focus-visible {outline:2px solid var(--accent-ink);outline-offset:3px}
+    #r2-explorer .art-target[aria-pressed=true] {color:var(--accent-ink);border-color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+    #r2-explorer .art-number {margin-left:auto;color:var(--sub);font:500 11px var(--mono)}
+    #r2-explorer .art-mini {width:36px;aspect-ratio:1;border-radius:50%;background-color:#08090b;background-size:400% auto;background-repeat:no-repeat;box-shadow:0 0 0 1px var(--hair)}
+    #r2-explorer .art-caption {color:var(--fg);font:400 15px/1.58 var(--sans);margin-top:16px;text-wrap:pretty;min-height:7.9em}
+    #r2-explorer .art-side .r2-lens-controls {border-top:1px solid var(--hair);padding-top:6px;gap:10px;margin-top:12px}
+    #r2-explorer .art-side .r2-lens-controls input {min-width:65px;max-width:none}
+    #r2-explorer .art-side .r2-lens-hint {margin-top:0}
+    #r2-explorer .r2-explorer-credit {margin-top:12px}
+    @media(prefers-reduced-motion:no-preference) {
+      #r2-explorer .art-guiding .r2-lens {transition-property:left,top,background-position;transition-duration:530ms;transition-timing-function:cubic-bezier(.35,.02,.18,1)}
+      #r2-explorer .art-target {transition:color .18s,border-color .18s,background .18s}
+    }
+    @media(max-width:760px) {
+      #r2-explorer.art-open {width:calc(100% - 18px);padding:14px;max-height:calc(100dvh - 18px)}
+      #r2-explorer .r2-explorer-head {align-items:start;gap:8px;margin-bottom:12px}
+      #r2-explorer .r2-explorer-head h2 {font-size:clamp(19px,5.5vw,24px);line-height:1.15}
+      #r2-explorer .r2-explorer-close {padding:9px}
+      #r2-explorer .art-area {display:block}
+      #r2-explorer .art-area .r2-lens-stage {width:min(100%,max(245px,44dvh));max-height:none;margin:auto}
+      #r2-explorer .art-name {margin:14px 0 8px}
+      #r2-explorer .art-points {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+      #r2-explorer .art-target {padding:7px 2px;justify-content:center;flex-direction:column;text-align:center;font-size:13px;gap:4px;overflow-wrap:anywhere}
+      #r2-explorer .art-number {display:none}
+      #r2-explorer .art-mini {width:26px}
+      #r2-explorer .art-caption {min-height:0;margin-top:10px;font-size:14px;line-height:1.45}
+      #r2-explorer .art-side .r2-lens-controls {margin-top:10px;padding-top:0}
+    }
+  `;
+  document.head.append(css);
+
+  function element(tag, name, text) {
+    const item = document.createElement(tag);
+    item.className = name;
+    if (text) item.textContent = text;
+    return item;
+  }
+
+  const area = element('div','art-area');
+  const side = element('div','art-side');
+  const name = element('h3','art-name','Discover the science');
+  const points = element('div','art-points');
+  const caption = element('p','art-caption');
+  const controls = dialog.querySelector('.r2-lens-controls');
+  const hint = dialog.querySelector('.r2-lens-hint');
+  const original = stage.querySelector('img');
+  points.setAttribute('role','group');
+  points.setAttribute('aria-label','Image landmarks');
+  caption.setAttribute('aria-live','polite');
+  caption.setAttribute('aria-atomic','true');
+  stage.before(area);
+  area.append(stage,side);
+  side.append(name,points,caption,controls,hint);
+  dialog.classList.add('art-open');
+
+  let active = null;
+  function aim(spot, button, animate) {
+    stage.classList.toggle('art-guiding', animate);
+    if (active) active.setAttribute('aria-pressed','false');
+    active = button;
+    active.setAttribute('aria-pressed','true');
+    caption.textContent = spot[3];
+    stage.focusLandmark(spot[1],spot[2]);
+  }
+  function free() {
+    stage.classList.remove('art-guiding');
+    if (!active) return;
+    active.setAttribute('aria-pressed','false');
+    active = null;
+    caption.textContent = 'Explore freely with the lens. Choose a detail above to return to the guided view.';
+  }
+  stage.addEventListener('pointerdown',free);
+  stage.addEventListener('pointermove',free);
+  stage.addEventListener('keydown',e => {
+    if (e.key.startsWith('Arrow') || e.key === 'Home') free();
+  });
+  controls.addEventListener('input',() => stage.classList.remove('art-guiding'));
+  dialog.addEventListener('close',() => {
+    active = null;
+    stage.classList.remove('art-guiding');
+  });
+
+  document.querySelectorAll('#awardGrid .r2-explore-button').forEach(trigger => {
+    const source = trigger.closest('.award')?.querySelector('.mat img');
+    if (!source) return;
+    const landmarks = guides[source.src.split('/').pop()];
+    if (!landmarks) return;
+    trigger.classList.add('art-invite');
+    trigger.replaceChildren('Explore image ↗',element('span','art-count',landmarks.length+' guided details'));
+    trigger.setAttribute('aria-label','Explore image with '+landmarks.length+' guided details. '+trigger.closest('.award').querySelector('.award-title').textContent);
+    trigger.addEventListener('click',() => {
+      if (!dialog.open) return;
+      dialog.scrollTop = 0;
+      hint.textContent = matchMedia('(pointer:coarse)').matches ? 'Drag on the image to move the lens.' : 'Move the lens with your pointer or arrow keys. Press Home to centre it.';
+      points.replaceChildren();
+      landmarks.forEach(([label,x,y], index) => {
+        const button = element('button','art-target');
+        button.type = 'button';
+        button.setAttribute('aria-pressed','false');
+        const thumb = element('span','art-mini');
+        thumb.style.backgroundImage = 'url(' + JSON.stringify(original.src) + ')';
+        thumb.style.backgroundPosition = ((x*4-.5)/3*100) + '% ' + ((y*4-.5)/3*100) + '%';
+        const number = element('span','art-number',String(index+1).padStart(2,'0'));
+        number.setAttribute('aria-hidden','true');
+        button.append(thumb,label,number);
+        button.addEventListener('click', () => aim(landmarks[index], button, true));
+        points.append(button);
+      });
+      aim(landmarks[0],points.firstElementChild,false);
+    });
+  });
+})();
+
+</script>
+<script>
+(() => {
+  const team=document.getElementById('teamGrid');
+  const mobile=window.matchMedia('(max-width:640px)');
+  team.querySelectorAll('.member').forEach((member,i)=>{
+    const bio=member.querySelector('.bio');
+    const name=member.querySelector('h3').textContent;
+    const items=bio.textContent.split(/,\s*/);
+    if(items.length<=2)return;
+    const more=document.createElement('button');
+    more.className='profile-toggle';
+    more.type='button';
+    bio.id='member-focus-'+i;
+    more.setAttribute('aria-controls',bio.id);
+    let expanded=false;
+    function render(){
+      const limit=mobile.matches?2:3;
+      const clipped=items.length>limit;
+      more.hidden=!clipped;
+      more.setAttribute('aria-expanded',String(expanded||!clipped));
+      more.textContent=expanded?'Show less −':'More areas +';
+      more.setAttribute('aria-label',(expanded?'Show fewer areas for ':'Show more research areas for ')+name);
+      bio.textContent=items.slice(0,expanded?items.length:limit).join(', ')+(clipped&&!expanded?'…':'');
+    }
+    more.addEventListener('click',()=>{expanded=!expanded;render()});
+    if(mobile.addEventListener)mobile.addEventListener('change',render);
+    bio.after(more);
+    render();
+  });
+})();
 
 </script>
 </body>
