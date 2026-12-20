@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -226,7 +226,7 @@
 
   WHERE THINGS LIVE  (search for the ALL-CAPS banner to jump)
   ---------------------------------------------------------------------------
-   [1] PRE-PAINT SCRIPT   forces dark theme before first paint (no flash)
+   [1] PRE-PAINT SCRIPT   sets the saved theme or light before first paint
    [2] STYLES             all CSS
    [3] PAGE STRUCTURE     the HTML skeleton — mostly empty containers that
                           get filled from the content block below
@@ -237,6 +237,7 @@
    [7] HERO TRACE         the six electrophysiology signals in the background
    [8] SCROLL BEHAVIOUR   reveals, progress bar, active nav link
    [9] NEURON BACKGROUND  the animated 3D cells
+   [10] INTRO SEQUENCE    brush, water, colour and welcome timing
 
   TO CHANGE CONTENT you only ever touch section [4].
   AI agents: read AI-README.md in this folder before editing.
@@ -247,9 +248,11 @@
   /* runs before body paints → prevents any flash of un-hidden content */
   (function(){try{
     var r=document.documentElement;
-    /* the fluorescence glow only reads properly on a dark ground — default to dark,
-       the ◐ button still switches to light */
-    if(!r.getAttribute("data-theme")) r.setAttribute("data-theme","dark");
+    /* Read the visitor's choice before the paper and the first cell are painted. */
+    var themeMatch=location.search.match(/[?&]theme=(dark|light)(?:&|$)/);
+    var theme=themeMatch?themeMatch[1]:null;
+    if(!theme){try{theme=localStorage.getItem("campanucci.theme");}catch(_){}}
+    r.setAttribute("data-theme",theme==="dark"?"dark":"light");
     /* Managed computers often have "reduced motion" forced on by policy, which
        switches the whole background off. Opening the page with ?motion=on
        overrides that for people who do want the animation. */
@@ -259,8 +262,8 @@
     /* lock scrolling for the intro before anything paints, so the page never
        flashes into view ahead of the droplet. Released by section [10]; the
        timeout is a fail-safe in case that script never runs. */
-    var skipIntro=!!location.hash;
-    try{skipIntro=skipIntro||localStorage.getItem("campanucci.intro.seen.v1")==="seen";}catch(_){}
+    /* Play on home visits and reloads. Section links go directly to the requested content. */
+    var skipIntro=!!location.hash && location.hash!=="#top";
     if(/[?&]intro=replay\b/.test(location.search))skipIntro=false;
     if(!reduce&&!skipIntro){ r.classList.add("intro-lock"); r.classList.add("hero-hold");
       setTimeout(function(){
@@ -1389,7 +1392,7 @@
 
   /* ============ intro sequence ============
      An opaque veil sits over everything on load, showing only a sketch of the
-     neurons and flat trace baselines. A droplet falls, and the wave it makes
+     neurons in ink. A droplet falls, and the wave it makes
      erases the veil outward from the impact point, revealing the real page.
      Background colour is set here so the veil is opaque from the first paint,
      before any JavaScript has run. */
@@ -1417,13 +1420,11 @@
   html:not(.intro-lock) #introVeil{pointer-events:none}
   html.intro-lock, html.intro-lock body{overflow:hidden}
   html.intro-lock{scroll-snap-type:none}
-  /* The whole banner — words AND photo deck — waits out the opening: veil,
-     then the background easing up to full speed. Only then does it fade in,
-     slowly, while the photos "develop" from the unfixed-print state below.
-     The fade lives on .hero, not .hero-in — the parallax writes an inline
-     opacity onto .hero-in, and a transition there would make scrolling lag. */
+  /* Show the colour scene on its own before the banner fades in. Keep the
+     transition on .hero because the parallax acts on its child. */
   .hero{transition:opacity 1.25s cubic-bezier(.33,0,.25,1)}
-  html.hero-hold .hero{opacity:0}
+  html.hero-hold .hero{opacity:0;pointer-events:none}
+  html.intro-skipped section.hero{transition:none}
 
   /* ============ gallery lightbox (no library — keeps the file portable) ============ */
   .gal{cursor:default}
@@ -2844,6 +2845,267 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
  .hero .welcome-grid{background:linear-gradient(160deg,var(--r3-solid),var(--review-reading) 44%,var(--r3-solid) 77%,var(--r3-soft))}
 }
 
+/* Light mode. Keep the ivory paper and camel accents of the welcome spread.
+   Use colour on the frames and lettering only. Preserve the image channels. */
+:root[data-theme="light"]{
+  color-scheme:light;
+  --sub:#5b554e;--hair:#dbd3c6;--panel-soft:#f1ebe1;--muted:var(--sub);
+  --paper:var(--panel);--paper-2:#fffdf9;--card-soft:var(--panel-soft);--line:var(--hair);
+  --day-ink:#332922;--day-walnut:#684924;--day-bronze:#906632;--day-line:#c3ae8b;
+  --day-surface:rgba(254,252,247,.97);--day-wash:rgba(247,242,232,.97);
+  --day-lift:0 8px 24px -12px #572f1238;--day-overlay:rgba(232,223,207,.9);
+  --day-shadow:0 22px 62px -16px #42290e45;
+  --shadow:0 18px 55px -16px rgba(75,50,18,.13);
+}
+:root[data-theme="light"] ::selection{color:var(--day-ink);background:#e8d5b6}
+:root[data-theme="light"] header.nav,
+:root[data-theme="light"] header.nav.scrolled{box-shadow:0 10px 30px -9px rgba(72,48,23,.18)}
+:root[data-theme="light"] header.nav .nav-links.open{box-shadow:var(--day-shadow)}
+:root[data-theme="light"] header.nav .nav-tracker{background:#e9ddc987;border-color:#ae8a544d}
+:root[data-theme="light"] header.nav .brand .mark{color:var(--accent-ink)}
+:root[data-theme="light"] header.nav .brand .mark path{stroke:currentColor}
+:root[data-theme="light"] header.nav .brand .mark rect{fill:var(--panel-soft);fill-opacity:1;stroke:var(--day-line);stroke-opacity:.8}
+:root[data-theme="light"] :is(.btn-primary,.nav-cta){box-shadow:0 1px 0 #fff6 inset}
+:root[data-theme="light"] :is(.btn-ghost,.menu-btn,.role-card .badge){background:var(--day-wash);border-color:var(--hair)}
+:root[data-theme="light"] .btn-ghost:hover{border-color:var(--accent-ink);background:var(--panel)}
+:root[data-theme="light"] #join .join-copy>.eyebrow{
+  margin:0 0 12px;font:600 11px/1.6 var(--mono);letter-spacing:.18em;color:var(--accent-ink)
+}
+:root[data-theme="light"] #teamGrid .member.no-photo .avatar{
+  background:radial-gradient(ellipse at 75% 10%,#fffdf8,#e8dcc8)!important
+}
+:root[data-theme="light"] .sheen-title{
+  --g-dk:var(--day-ink);--g-md:#59432c;--g-wm:#815a2e;--g-ht:#97703d;--g-cl:#6f5742
+}
+:root[data-theme="light"] .award.is-teal{--frame-a:#d8cbb9;--frame-b:#877863;--medal:#d1c4b3}
+:root[data-theme="light"] .award .award-cap{border-color:var(--hair)}
+:root[data-theme="light"] :is(.crow .k,.pub .yr,.role-card .badge,.pi-list dt){color:var(--accent-ink)}
+:root[data-theme="light"] #gallery .gf-filter-count{opacity:1}
+:root[data-theme="light"] #gallery .gf-filter:not([aria-pressed="true"]):hover{background:#fbf8f2}
+:root[data-theme="light"] #gallery .gf-filter:not([aria-pressed="true"]) .gf-filter-count{border-color:#ad9980}
+:root[data-theme="light"] #gallery .gf-filter[aria-pressed="true"] .gf-filter-count{border-color:var(--accent-ink)}
+:root[data-theme="light"] #gallery .gf-more:hover{background:var(--day-wash);border-color:var(--day-bronze)}
+/* Captions below an image have their own paper, unlike the hero's white
+   lettering directly on a photograph. Match conference and bench credits. */
+:root[data-theme="light"] #galGrid.gf-managed>.gal.gal-curated,
+:root[data-theme="light"] #conferences .conference-photo,
+:root[data-theme="light"] #support .support-album{
+  color:var(--fg);background:var(--panel);border-color:var(--hair);box-shadow:var(--day-lift)
+}
+:root[data-theme="light"] .gal.gal-curated .cap,
+:root[data-theme="light"] #techGrid .bench-media figcaption{
+  color:var(--day-ink);background:var(--panel);box-shadow:inset 0 1px #80572920;text-shadow:none
+}
+:root[data-theme="light"] #techGrid .bench-media figcaption{font-weight:600}
+:root[data-theme="light"] :is(.gal.has-photo,.gal.has-video,.support-frame)::after,
+:root[data-theme="light"] .gal.has-video::before,
+:root[data-theme="light"] #techGrid .bench-open span{
+  border-color:#fff9ee;background:var(--day-surface);color:var(--day-walnut);box-shadow:0 1px 6px #321e0940
+}
+:root[data-theme="light"] :is(.gal.has-photo,.gal.has-video,.support-frame):is(:hover,:focus-visible)::after,
+:root[data-theme="light"] #techGrid .bench-open:is(:hover,:focus-visible) span{
+  color:#fffaf1;background:var(--day-walnut)
+}
+:root[data-theme="light"] #techGrid :is(.bench-scene,.bench-media video,.bench-media .r2-tech-symbol),
+:root[data-theme="light"] #techGrid .bench-mobile select,
+:root[data-theme="light"] :is(.support-frame,.research-figure img){background:var(--panel-soft);color:var(--accent-ink)}
+:root[data-theme="light"] #techGrid .bench-mobile select{color:var(--fg)}
+:root[data-theme="light"] #techGrid .bench-item[aria-pressed="true"]{background:#eee4d3;border-color:var(--day-line);color:var(--day-ink)}
+/* Full-size media and detail views share a warm dimmer and close control. */
+:root[data-theme="light"] #lightbox,
+:root[data-theme="light"] :is(#bench-full,#r2-explorer,#cfSpecimenDetail,#cfChapterDetails)::backdrop{
+  background:var(--day-overlay);backdrop-filter:blur(6px)
+}
+:root[data-theme="light"] #lightbox :is(img,video){background:var(--panel-soft);box-shadow:var(--day-shadow)}
+:root[data-theme="light"] #lightbox figcaption{
+  color:var(--day-ink);background:var(--day-surface);border:1px solid var(--hair);border-radius:9px;
+  padding:8px 16px;font-weight:500;max-width:min(92vw,76ch);text-wrap:balance;box-shadow:var(--day-lift)
+}
+:root[data-theme="light"] #lightbox figure{max-width:100%;max-height:100%;min-width:0;min-height:0}
+:root[data-theme="light"] #lightbox :is(img,video){object-fit:contain;min-height:0;max-height:min(80vh,calc(100dvh - 140px));max-width:min(100%,1400px)}
+:root[data-theme="light"] :is(#bench-full,#r2-explorer,#cfSpecimenDetail.cf-j-detail,#cfChapterDetails){
+  background:var(--panel);border-color:var(--day-line);color:var(--fg);box-shadow:var(--day-shadow);
+  scrollbar-color:var(--day-line) var(--panel-soft)
+}
+:root[data-theme="light"] #cfSpecimenDetail.cfj-detail-returning{background:transparent;border-color:transparent;box-shadow:none}
+:root[data-theme="light"] :is(#lightbox .lb-btn,#bench-full button,#r2-explorer .r2-explorer-close,#cfChapterDetails button,#cfSpecimenDetail .cf-j-detail-close){
+  color:var(--day-walnut);background:var(--day-surface);border-color:var(--day-line);box-shadow:var(--day-lift)
+}
+:root[data-theme="light"] :is(#lightbox .lb-btn,#bench-full button,#r2-explorer .r2-explorer-close,#cfChapterDetails button,#cfSpecimenDetail .cf-j-detail-close):hover{
+  background:var(--day-walnut);border-color:var(--day-walnut);color:var(--panel)
+}
+:root[data-theme="light"] :is(#lightbox,#bench-full,#r2-explorer,#cfSpecimenDetail,#cfChapterDetails) :focus-visible{
+  outline:2px solid var(--day-walnut);outline-offset:3px
+}
+:root[data-theme="light"] #r2-explorer .r2-lens-stage{background:var(--panel-soft)}
+:root[data-theme="light"] #r2-explorer .r2-lens{border-color:#fff9ea;box-shadow:0 0 0 4px #74491aa3,0 7px 20px #2e190955}
+:root[data-theme="light"] #r2-explorer .r2-lens-controls input{accent-color:var(--day-walnut)}
+/* The CF film, library and comparison use the same surfaces as the page.
+   Keep the colour channels inside the models and their signalling paths. */
+:root[data-theme="light"] #cfCinema{
+  --cine-ink:var(--day-ink);--cine-muted:var(--sub);--cine-gold:var(--day-walnut);
+  --cine-blue:var(--teal);--cine-violet:var(--violet)
+}
+:root[data-theme="light"] #cfCinema .cine-scene{background:none}
+:root[data-theme="light"] #cfJourney #cfCinema .cine-scene-edge{
+  z-index:0;border-color:var(--hair);
+  background:radial-gradient(ellipse at 50% 46%,#fffefbfd 0%,#fbf8f0ee 57%,#eee5d4dc)
+}
+:root[data-theme="light"] #cfCinema :is(.cine-static,.cine-static-poster,.cine-world-copy,.cine-final-copy){
+  background:var(--day-surface);border-color:var(--day-line);color:var(--day-ink);box-shadow:var(--day-lift)
+}
+:root[data-theme="light"] #cfCinema .cine-static-poster figcaption{color:var(--sub)}
+:root[data-theme="light"] #cfCinema .cine-final-copy{border-radius:14px;width:fit-content;max-width:88%;padding:18px 28px}
+:root[data-theme="light"] #cfCinema .cine-photo{background:var(--panel);border-color:#fff7e0;box-shadow:0 12px 30px -8px #4126164d}
+:root[data-theme="light"] #cfCinema .cine-orbits{stroke:var(--day-bronze)}
+/* Leave the paper above the photographs for the opening title. The three
+   images return to their common flight path as the two words slide away. */
+:root[data-theme="light"] #cfCinema .cine-scene{container-type:size}
+:root[data-theme="light"] #cfCinema .cine-photo-left{--enter-below:26%}
+:root[data-theme="light"] #cfCinema .cine-photo-right{--enter-below:16%}
+:root[data-theme="light"] #cfCinema .cine-photo-main{--enter-below:23%}
+:root[data-theme="light"] #cfCinema .cine-prelude{top:6%;font-weight:600;text-shadow:0 1px 3px var(--panel)}
+:root[data-theme="light"] #cfCinema .cine-prelude span{display:inline;margin:0 0 0 1.1em;padding-left:1.1em;border-left:1px solid var(--day-line)}
+:root[data-theme="light"] #cfCinema .cine-title{
+  top:15%;color:var(--day-ink);text-shadow:0 1px 6px #fff8e7;white-space:nowrap;
+  font-size:min(10vw,14svh);font-size:min(12cqw,18cqh);letter-spacing:-.055em
+}
+:root[data-theme="light"] #cfCinema .cine-title>span{display:inline-block}
+:root[data-theme="light"] #cfCinema .cine-title-bottom{color:var(--accent-ink);margin-left:.25em}
+:root[data-theme="light"] #cfCinema .cine-title-top{animation-name:day-title-left}
+:root[data-theme="light"] #cfCinema .cine-title-bottom{animation-name:day-title-right}
+@keyframes day-title-left{0%,5%{transform:none;opacity:1}22%{transform:translate(-42vw,-14%) rotate(-4deg);opacity:.92}32%,100%{transform:translate(-85vw,-25%) rotate(-7deg);opacity:0}}
+@keyframes day-title-right{0%,5%{transform:none;opacity:1}22%{transform:translate(42vw,-14%) rotate(4deg);opacity:.92}32%,100%{transform:translate(85vw,-25%) rotate(7deg);opacity:0}}
+@media(max-width:700px) and (min-height:520px){
+  :root[data-theme="light"] #cfCinema .cine-title{top:18%;font-size:min(18vw,10svh);font-size:min(20cqw,11cqh)}
+  :root[data-theme="light"] #cfCinema .cine-title>span{display:block;margin:0}
+  :root[data-theme="light"] #cfCinema .cine-prelude{top:5%;font-size:12px}
+  :root[data-theme="light"] #cfCinema .cine-prelude span{display:block;margin:.25em 0 0;padding:0;border:0;font-size:12px}
+}
+@media(max-height:619px){
+  :root[data-theme="light"] #cfCinema .cine-prelude{font-size:11px;top:3%}
+  :root[data-theme="light"] #cfCinema .cine-prelude span{display:none}
+}
+#cfJourneyAppendix{scroll-margin-top:96px}
+/* Short labels can share a row. The F508del labels need more width than
+   the equally sized treatment choices on a small phone. */
+@media(max-width:480px){
+  #cfJourneyAppendix .cf-selector>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #cfJourneyAppendix .cf-selector:first-child>div{grid-template-columns:.84fr 1.19fr 1fr}
+  :root #cfJourneyAppendix .cf-selector button,
+  :root[data-theme="light"] #cfJourneyAppendix .cf-selector button{padding:10px 4px;font-size:13px;min-height:46px}
+  #cfJourneyAppendix .cf-selector button small{font-size:11px}
+}
+@media(max-width:364px){
+  #cfJourneyAppendix .cf-selector:first-child>div{grid-template-columns:1fr}
+  #cfJourneyAppendix .cf-selector:first-child button small{display:inline-block;margin:0 0 0 6px}
+}
+:root[data-theme="light"] #cfCinema :is(.cine-photo-label,.cine-footer .cine-caption,.cfj-flight-caption){
+  background:var(--day-surface);color:var(--day-ink);border-color:var(--hair);box-shadow:var(--day-lift)
+}
+@media(max-width:700px){
+  :root[data-theme="light"] #cfCinema .cine-final-copy{width:90%;padding:12px 14px}
+  :root[data-theme="light"] #cfCinema .cine-final-copy .cine-eyebrow{margin-bottom:7px}
+}
+:root[data-theme="light"] #cfJourney{
+  --cfj-ink:var(--fg);--cfj-muted:var(--sub);--cfj-gold:var(--day-walnut);
+  --cfj-blue:#455e77;--cfj-violet:#61557b;--cfj-chapter-accent:var(--accent-ink)
+}
+:root[data-theme="light"] #cfJourney .cf-j-copy,
+:root[data-theme="light"] #cfJourney.is-enhanced:not(.is-static) .cf-j-copy{
+  color:var(--fg);background:var(--day-surface);border-color:var(--hair);
+  border-top-color:var(--accent);box-shadow:var(--day-lift)
+}
+:root[data-theme="light"] #cfJourney .cf-j-note,
+:root[data-theme="light"] #cfJourney.is-enhanced:not(.is-static) .cf-short-copy{color:var(--sub)}
+:root[data-theme="light"] #cfJourney .cf-j-status{border-top-color:var(--hair)}
+:root[data-theme="light"] #cfJourney .cf-j-stage,
+:root[data-theme="light"] #cfJourney.is-enhanced:not(.is-static) .cf-j-stage{
+  background:radial-gradient(ellipse,#fdfbf6ee 0%,#fbf9f4b3 54%,transparent 83%)
+}
+:root[data-theme="light"] #cfJourney .cf-j-field span{border-color:#90663255}
+:root[data-theme="light"] #cfJourney :is(.cfj-node-name,.cf-j-stage-caption,.cfj-flight-caption){
+  color:var(--fg);background:var(--day-surface);border-color:var(--hair);box-shadow:0 1px 6px #49331512
+}
+:root[data-theme="light"] #cfJourney .cfj-node:focus-visible{background:var(--day-surface);outline-color:var(--day-walnut)}
+:root[data-theme="light"] #cfJourney .cfj-node .cfj-node-art{
+  background:var(--day-wash);border-color:var(--day-line);
+  box-shadow:0 0 0 4px #fffdf6d9,0 0 0 5px #70512d42,0 7px 18px -5px #57321542
+}
+:root[data-theme="light"] #cfJourney .cfj-node:is(:hover,:focus-visible,[aria-expanded=true]) .cfj-node-art{
+  border-color:var(--day-walnut);box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--day-bronze),0 0 24px #a5712f52
+}
+:root[data-theme="light"] #cfJourney :is(.cfj-node .cfj-node-art img,.cfj-node .cfj-node-art video,.cfj-node-media,.cf-art-lumen){background:var(--panel-soft);fill:var(--panel)}
+:root[data-theme="light"] #cfJourney :is(.cfj-open-badge,.cfj-video-badge,.cfj-node-flag,.cfj-node-planned,.cfj-planned-badge,.cf-j-info-button,.cfj-explore-cue,.cf-mode),
+:root[data-theme="light"] #cfJourney #cfJourneyPosition{
+  background:var(--day-surface);color:var(--day-walnut);border-color:var(--day-line);
+  box-shadow:0 0 0 1px #92633133,0 2px 5px #5c34131a
+}
+:root[data-theme="light"] #cfJourney .cfj-open-badge{
+  background:#fff8e7;color:var(--day-walnut);border-color:#996a31;box-shadow:0 0 0 1px #fff7e490,0 2px 4px #41261248
+}
+:root[data-theme="light"] #cfJourney .cfj-node:is(:focus-visible,:hover) .cfj-open-badge{
+  color:var(--panel);background:var(--day-walnut);box-shadow:0 0 10px #ae803363
+}
+:root[data-theme="light"] #cfJourney .cf-mode button{color:var(--sub)}
+:root[data-theme="light"] #cfJourney .cf-mode button:hover{background:var(--panel-soft)}
+:root[data-theme="light"] #cfJourney .cf-mode button[aria-pressed=true]{background:var(--accent);color:var(--day-ink)}
+:root[data-theme="light"] #cfJourney .cf-j-connections .cfj-link-underlay{stroke:var(--panel)}
+:root[data-theme="light"] #cfJourney .cf-j-connections .cfj-link:not(.is-planned),
+:root[data-theme="light"] #cfJourney[data-gut-view="joint"] .cf-j-connections [data-cfj-chapter="gut"] .cfj-link{stroke:var(--day-bronze)}
+:root[data-theme="light"] #cfJourney .cf-j-connections .cfj-signal,
+:root[data-theme="light"] #cfJourney[data-gut-view="joint"][data-cfj-running="true"] #cfConnections [data-cfj-chapter="gut"][data-cfj-active="true"] .cfj-signal{
+  stroke:#ed8216;filter:drop-shadow(0 0 3px #fbaf3f)
+}
+:root[data-theme="light"] #cfJourney[data-cfj-running=true] .cfj-wire-group[data-cfj-active=true] .cfj-signal.is-planned{stroke:#654ca4;filter:drop-shadow(0 0 2px #b69cff)}
+:root[data-theme="light"] #cfJourney .cf-j-timeline,
+:root[data-theme="light"] #cfJourney.is-static .cf-j-timeline{
+  background:linear-gradient(180deg,transparent 0%,#f7f4eeed 32%,var(--panel) 100%);border-color:var(--hair)
+}
+:root[data-theme="light"] #cfJourney .cf-j-stops button{color:var(--sub);border-color:var(--hair)}
+:root[data-theme="light"] #cfJourney .cf-j-stops button:is([aria-current="step"],[aria-pressed="true"],:hover){
+  color:var(--day-walnut);border-color:var(--day-walnut)
+}
+:root[data-theme="light"] #cfJourney .cf-j-stops button:focus-visible{background:var(--day-wash);outline-color:var(--day-walnut)}
+:root[data-theme="light"] #cfJourney .cf-j-stop-dot{background:var(--panel);border-color:var(--sub);box-shadow:0 0 0 4px var(--panel)}
+:root[data-theme="light"] #cfJourney .cf-j-stops button:is([aria-current="step"],[aria-pressed="true"]) .cf-j-stop-dot{
+  background:#b35c05;border-color:#965005;box-shadow:0 0 0 4px #fff9ee,0 0 0 5px #af762e
+}
+:root[data-theme="light"] #cfJourney .cf-j-track{stroke:#7751286b}
+:root[data-theme="light"] #cfJourney .cf-j-track-light{stroke:#b26708}
+:root[data-theme="light"] #cfJourney .cfj-track-flame{background:linear-gradient(15deg,#ffde6a 1%,#ff931a 36%,#ae3a00 76%,transparent)}
+:root[data-theme="light"] #cfJourney .cfj-track-core{box-shadow:0 0 4px 1px #d66208}
+:root[data-theme="light"] #cfJourney[data-cf-beat] #cfJourneyPosition::after{background:var(--hair);box-shadow:-11px 0 var(--day-bronze),11px 0 var(--hair)}
+:root[data-theme="light"] #cfJourney[data-cf-beat="1"] #cfJourneyPosition::after{background:var(--day-bronze)}
+:root[data-theme="light"] #cfJourney[data-cf-beat="2"] #cfJourneyPosition::after{background:var(--day-bronze);box-shadow:-11px 0 var(--day-bronze),11px 0 var(--day-bronze)}
+/* Chapter text, specimen data and treatment comparison. */
+:root[data-theme="light"] #cfSpecimenDetail{--cfj-gold:var(--accent-ink)}
+:root[data-theme="light"] #cfSpecimenDetail :is(#cfDetailTitle,.cfj-detail-question){color:var(--fg)}
+:root[data-theme="light"] #cfSpecimenDetail :is(#cfDetailBody,.cfj-detail-approach,#cfDetailMedia figcaption),
+:root[data-theme="light"] #cfChapterDetails p{color:var(--sub)}
+:root[data-theme="light"] #cfSpecimenDetail :is(.cfj-detail-label,.cfj-detail-references a){color:var(--accent-ink)}
+:root[data-theme="light"] #cfSpecimenDetail #cfDetailExplanation{border-color:var(--hair)}
+:root[data-theme="light"] #cfSpecimenDetail #cfDetailMedia :is(img,video){background:var(--panel-soft)}
+:root[data-theme="light"] #cfSpecimenDetail .cfj-detail-interpretation{
+  color:var(--sub);background:var(--panel-soft);border-color:var(--day-bronze)
+}
+:root[data-theme="light"] #cfJourneyAppendix{
+  --cf-ink:var(--fg);--cf-muted:var(--sub);--cf-gold:var(--accent-ink);--cf-blue:var(--teal);
+  --cf-violet:var(--violet);--cf-line:var(--hair);
+  color:var(--fg);background:var(--r3-solid);border-color:var(--hair);box-shadow:var(--day-lift)
+}
+:root[data-theme="light"] #cfJourneyAppendix :is(.cf-science-note>div,.cf-comparison-explanation){
+  background:var(--panel-soft);box-shadow:inset 0 0 0 1px #b49a7429
+}
+:root[data-theme="light"] #cfJourneyAppendix :is(.cf-design-note,.cf-comparison-explanation p,.cf-science-note p,.cf-comparison-intro>p:not(.cf-kicker)){color:var(--sub);font-size:14px}
+:root[data-theme="light"] #cfJourneyAppendix .cf-design-note{font-size:12px}
+:root[data-theme="light"] #cfJourneyAppendix .cf-selector>p{font-size:11px}
+:root[data-theme="light"] #cfJourneyAppendix .cf-selector button{font-size:14px;background:var(--panel);border-color:var(--day-line)}
+:root[data-theme="light"] #cfJourneyAppendix .cf-selector button small{font-size:11px;opacity:1}
+:root[data-theme="light"] #cfJourneyAppendix .cf-selector button:hover{border-color:var(--accent-ink)}
+:root[data-theme="light"] #cfJourneyAppendix .cf-selector button[aria-pressed=true]{background:var(--accent);border-color:#a28b64;color:var(--day-ink)}
+:root[data-theme="light"] #cfJourneyAppendix .cf-science-note summary{color:var(--accent-ink);font-size:14px}
+:root[data-theme="light"] #cf-research .cf-program-outro{background:linear-gradient(105deg,var(--r3-solid),var(--r3-soft))}
 </style>
 <!-- ========================= [3] PAGE STRUCTURE ========================= -->
 <canvas id="neuroBg" aria-hidden="true"></canvas>
@@ -3299,16 +3561,7 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
      already moving. Section [10] clears this when the reveal completes.
      The timeout is a fail-safe: the background must never stay frozen. */
   var introRunning = !reduce && document.documentElement.classList.contains("intro-lock"), wakeStart = 0, WAKE_MS = 1300,
-      growStart = 0, GROW_MS = 1440;   /* outgrowth pace — raise to grow slower */
-  /* 0 = bare cell bodies, 1 = the arbor fully grown. The wave uncovers two
-     somas; their processes then extend outward until the cell is complete,
-     and only then does the 3D animation begin. */
-  function growthFactor(){
-    if(reduce) return 1;
-    if(!growStart) return introRunning ? 0 : 1;   /* 1 if the intro never ran */
-    var p=Math.min(1,(nowMs()-growStart)/GROW_MS);
-    return 1-Math.pow(1-p,1.8);                   /* quick start, gentle finish */
-  }
+      openingPlate = null;
   function nowMs(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
   /* 0 while frozen, then eases to 1 — the background accelerates out of the
      freeze instead of snapping to full speed the instant the intro ends. */
@@ -3398,7 +3651,7 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
       ["Under the scope",        "images/Lab8.jpeg",  "50% 50%"],
       ["In the culture hood",    "images/Lab9.jpeg",  "50% 50%"],
       ["Sterile technique",      "images/Lab10.jpeg", "50% 25%"],
-      ["On ice",                 "images/Lab11.jpeg", "50% 45%"],
+      ["Grinding",               "images/Lab11.jpeg", "50% 45%"],
       /* ⚠️ -deck.jpg, NOT the Lab12.jpg sitting next to it. The master off the
          camera is 4000x3000 / 2.9 MB — nearly as much as the other eleven put
          together, for a card that can never show more than ~1430 device px.
@@ -3954,7 +4207,9 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
     return (window.matchMedia && window.matchMedia("(prefers-color-scheme:dark)").matches) ? "dark":"light";
   }
   tb.addEventListener("click", function(){
-    root.setAttribute("data-theme", cur()==="dark" ? "light":"dark");
+    var next=cur()==="dark"?"light":"dark";
+    root.setAttribute("data-theme",next);
+    try{localStorage.setItem("campanucci.theme",next);}catch(_){}
   });
 
   /* ---------- mobile menu ---------- */
@@ -5396,7 +5651,8 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
           /* rotX starts at 0.16 to match what the wake formula resumes at
              (0.16 + sin(0)*0.22) — otherwise the tilt jumps on the first
              animated frame */
-          nets=[], fibers=[], pulses=[], vesicles=[], raf=0, rotY=-0.4, rotX=0.16, t0=0,
+          OPEN_Y=-0.4, OPEN_X=0.16,
+          nets=[], fibers=[], pulses=[], vesicles=[], raf=0, rotY=OPEN_Y, rotX=OPEN_X, t0=0,
           _cy=1,_sy=0,_cx=1,_sx=0, COL={}, CAMZ0=1, CX=0, CY=0,
           /* Microscope zoom-OUT as a real camera DOLLY, not a canvas scale:
              CD is the camera distance (1 = the opening view, ~9 = the whole
@@ -5455,27 +5711,66 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
         var n=parseInt(h.slice(1),16); return [(n>>16)&255,(n>>8)&255,n&255]; }
       function rgba(c,a){ return "rgba("+c[0]+","+c[1]+","+c[2]+","+a+")"; }
       function bright(c){ return [Math.min(255,c[0]+110),Math.min(255,c[1]+95),Math.min(255,c[2]+110)]; }
-      function glowSprite(c,hot){ var s=document.createElement("canvas"); s.width=s.height=64; var g2=s.getContext("2d");
-        var g=g2.createRadialGradient(32,32,0,32,32,32);
-        if(hot){ g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(0.20,rgba(c,0.95)); }
-        else { g.addColorStop(0,rgba(c,1)); g.addColorStop(0.24,rgba(c,0.82)); }
-        g.addColorStop(1,rgba(c,0));
-        g2.fillStyle=g; g2.fillRect(0,0,64,64); return s; }
-      function coreSprite(){ var s=document.createElement("canvas"); s.width=s.height=48; var g2=s.getContext("2d");
-        var g=g2.createRadialGradient(24,24,0,24,24,24);
-        g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(0.35,"rgba(255,255,255,0.55)"); g.addColorStop(1,"rgba(255,255,255,0)");
-        g2.fillStyle=g; g2.fillRect(0,0,48,48); return s; }
+      /* The paint uses its own local sequence for grain. Art must never consume
+         the random numbers that produce the 3D arbors and their firing paths. */
+      function stipple(seed){
+        var v=seed|0;
+        return function(){v=(Math.imul(v,1664525)+1013904223)>>>0;return v/4294967296;};
+      }
+      function pigment(c,mix,k){
+        return [Math.round(c[0]+(mix[0]-c[0])*k),Math.round(c[1]+(mix[1]-c[1])*k),Math.round(c[2]+(mix[2]-c[2])*k)];
+      }
+      function wash(g,stops){
+        for(var i=0;i<stops.length;i+=2)g.addColorStop(stops[i],stops[i+1]);
+        return g;
+      }
+      function field(n){
+        var c=document.createElement("canvas");c.width=c.height=n;
+        return c.getContext("2d");
+      }
+      function glowSprite(c,hot){
+        var p=field(64),light=COL.dark?[255,250,235]:[35,24,60];
+        p.fillStyle=wash(p.createRadialGradient(32,32,0,32,32,32),[
+          0,rgba(hot?light:c,1),.115,rgba(hot?pigment(c,light,.48):c,.93),
+          .29,rgba(c,hot?.48:.67),.53,rgba(c,.22),.8,rgba(c,.048),1,rgba(c,0)]);
+        p.fillRect(0,0,64,64);return p.canvas;
+      }
+      function coreSprite(){
+        var p=field(48),v=COL.dark?[255,255,245]:[163,63,33];
+        p.fillStyle=wash(p.createRadialGradient(24,24,0,24,24,24),[0,rgba(v,1),.27,rgba(v,.66),.6,rgba(v,.16),1,rgba(v,0)]);
+        p.fillRect(0,0,48,48);return p.canvas;
+      }
+      function punctum(){
+        var p=field(64),hot=COL.dark?[255,241,186]:[94,34,34];
+        p.drawImage(glowSprite(COL.RED),0,0);
+        p.globalCompositeOperation=COL.dark?"lighter":"source-over";
+        for(var i=0;i<4;i++){
+          var cx=[30,42,22,35][i],cy=[31,28,38,41][i],r=[10,6,4,3][i];
+          p.fillStyle=wash(p.createRadialGradient(cx,cy,0,cx,cy,r),[0,rgba(hot,1),.43,rgba(COL.RED,.92),1,rgba(COL.RED,0)]);
+          p.fillRect(cx-r,cy-r,r*2,r*2);
+        }
+        return p.canvas;
+      }
       function refresh(){
         var dt=document.documentElement.getAttribute("data-theme");
-        COL.dark = dt ? dt==="dark" : true;   // dark is the default ground
-        /* immunofluorescence channels — green (MAP2/tubulin), blue (neighbouring neurites), red (synaptic) */
-        COL.GRN=[64,255,142]; COL.BLU=[96,112,255]; COL.RED=[255,68,58];
-        COL.grnS=glowSprite(COL.GRN); COL.bluS=glowSprite(COL.BLU); COL.redS=glowSprite(COL.RED);
-        var te=hexRGB(css("--teal")||"#0fae9c"), vi=hexRGB(css("--violet")||"#7a63e8"),
-            am=hexRGB(css("--amber")||"#e0951f");
-        COL.sprTe=glowSprite(te,true); COL.sprVi=glowSprite(vi,true); COL.sprAm=glowSprite(am,true);
-        COL.AMB=[255,203,74];              /* the scroll aura's yellow */
-        COL.core=coreSprite();
+        COL.dark=dt?dt==="dark":true;
+        var night=COL.dark;
+        /* Transmitted light needs absorbent pigments. Dark-field colours
+           accumulate light where fibres overlap. */
+        COL.GRN=night?[48,219,179]:[16,116,127];
+        COL.BLU=night?[116,137,255]:[78,75,162];
+        // A free neurite can outlive a theme switch. Preserve its original channel.
+        COL.BLU.blue=true;
+        COL.RED=night?[254,84,55]:[178,57,43];
+        COL.link=night?[67,207,193]:[20,113,131];
+        COL.linkHot=night?[166,241,235]:[43,84,128];
+        COL.bronze=[135,76,19];COL.ochre=[183,115,32];
+        COL.grnS=glowSprite(COL.GRN);COL.bluS=glowSprite(COL.BLU);COL.redS=punctum();
+        COL.sprTe=glowSprite(night?[139,233,245]:[9,107,127],true);
+        COL.sprVi=glowSprite(night?[207,178,255]:[90,66,151],true);
+        COL.sprAm=glowSprite(night?[254,189,98]:COL.ochre,true);
+        COL.AMB=night?[255,203,74]:COL.ochre;COL.core=coreSprite();
+        COL.grnBody=cellPlate(false);COL.bluBody=cellPlate(true);
       }
 
       /* ---- vector + path helpers ---- */
@@ -5661,80 +5956,183 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
           }
           roughen(pts,step);
           var smF=smooth(pts, radiiFor(pts.length), 5);
-          /* neighbouring cells' neurites arrive through the middle of the
-             outgrowth, staggered so they don't all appear at once */
-          var gA=0.18+(i/Math.max(1,count-1))*0.52;
+
           fibers.push({pts:smF.pts, rm:smF.rm, r:S*R(0.008,0.016),
-                       col:(Math.random()<0.75?COL.BLU:COL.GRN), puncta:makePuncta(smF.pts,10),
-                       gA:gA, gB:Math.min(1,gA+0.34)});
+                       col:(Math.random()<0.75?COL.BLU:COL.GRN), puncta:makePuncta(smF.pts,10)});
         }
       }
-      /* Move a finished neuron bodily to its place in the world. Every point
-         is translated ONCE: paths and branches share point objects, so this
-         walks branches (which own them all) plus the separately-allocated
-         synapse and punctum points. Must run AFTER the growth distances are
-         measured — those are distances from the neuron's OWN soma. */
-      function shiftNet(nn,m){
-        var i,j,pts,s;
-        for(i=0;i<nn.branches.length;i++){
-          pts=nn.branches[i].pts;
-          for(j=0;j<pts.length;j++){ pts[j][0]+=m[0]; pts[j][1]+=m[1]; pts[j][2]+=m[2]; }
+      /* Seven long gestures set the silhouette. Both the ink and the living
+         cell use this one branching tree, including the tiniest terminal forks. */
+      var brushRoutes=[
+        [[-.68,-.69],[-.90,-1.6],[-1.62,-2.37],[-2.5,-2.62],[-3.36,-3.58],[-5.5,-5.1]],
+        [[.12,-.91],[.47,-1.64],[.46,-2.53],[.95,-3.33],[.84,-4.68],[1.28,-6.8]],
+        [[.64,-.55],[1.45,-1.03],[2.11,-1.20],[2.80,-2.05],[3.32,-2.72],[4.15,-3.38]],
+        [[-.98,-.16],[-1.83,-.31],[-2.92,-.07],[-3.52,-.48],[-4.87,-.95],[-6.64,-.95]],
+        [[-.26,.99],[-.58,1.79],[-.93,2.97],[-.8,3.66],[-1.58,4.56],[-1.76,6.4]],
+        [[.94,.39],[1.68,.59],[2.52,.41],[3.35,.59],[4.1,.4],[5.1,.55]],
+        [[-.85,.42],[-1.55,.80],[-2.23,1.60],[-3.33,1.84],[-4.45,2.89],[-6,3.13]]
+      ];
+
+      function buildPortrait(index,count){
+        var portrait=W<H*.95,side=index?-1:1,unit=Math.min(W,H),one=count===1,
+            span=Math.min(W,3.06*H),cx=one?W*(portrait?.365:.36):
+              CX+span*(index?(portrait?.22:.265):(portrait?-.19:-.258)),
+            cy=one?H*(portrait?.625:.535):H*(index?(portrait?.265:.435):(portrait?.703:.55)),
+            r=unit*(one&&portrait?.119:portrait?.092:W/H>1.35?.086:.092)*(index?.875:1),
+            angle=one&&portrait?.14:index?-.45:-.18,ct=Math.cos(angle),st=Math.sin(angle),
+            ca=Math.cos(OPEN_Y),sa=Math.sin(OPEN_Y),ce=Math.cos(OPEN_X),se=Math.sin(OPEN_X),
+            plane=S*side*.062,main=[],edges=[],paths=[],syn=[],puncta=[],
+            noise=stipple(Math.floor(Math.random()*4294967296)),
+            soma={shape:makeSomaShape(),asp:1.05+noise()*.12,tilt:angle-OPEN_Y*.3},
+            arm,base;
+        // Lift points away from the paper along the opening camera's rays.
+        // Their depth is visible when the camera turns, never as a registration jump.
+        function lensDepth(p){
+          var a=(p[0]-CX)/CAMZ0,b=(p[1]-CY)/CAMZ0,d=a*a+b*b,t=p[2]/CAMZ0,
+              length=Math.sqrt((1-t)*(1-t)*d+t*t);
+          // Wide displays: slide distant ends along their original viewing ray
+          // toward its nearest point to the centre of rotation. The silhouette
+          // stays fixed and the tips no longer swing through the lens.
+          if(length>.56){
+            var excess=(length-.56)*3.5;
+            t+=(d/(1+d)-t)*(1-1/(1+excess*excess));
+          }
+          return t;
         }
-        for(i=0;i<nn.syn.length;i++){
-          s=nn.syn[i];
-          s.pt[0]+=m[0]; s.pt[1]+=m[1]; s.pt[2]+=m[2];
-          for(j=0;j<s.tgt.length;j++){ s.tgt[j][0]+=m[0]; s.tgt[j][1]+=m[1]; s.tgt[j][2]+=m[2]; }
+        function lift(p){
+          var t=lensDepth(p),k=1-t,a=(p[0]-CX)*k,b=(p[1]-CY)*k,z=-b*se+t*CAMZ0*ce;
+          return [a*ca-z*sa,b*ce+t*CAMZ0*se,a*sa+z*ca];
         }
-        for(i=0;i<nn.puncta.length;i++){
-          var p=nn.puncta[i].p; p[0]+=m[0]; p[1]+=m[1]; p[2]+=m[2];
+        var origin=[cx,cy,plane],M=lift(origin),radius=r*(1-lensDepth(origin)),
+            sphere=.81*CAMZ0;
+        function segment(points,order,width,from,to){
+          var mult=[],sub=order===0?9:order===1?3:2;
+          for(var j=0;j<points.length;j++){
+            var t=j/(points.length-1);
+            var scale=order===0?(1-lensDepth(points[j]))/(1-lensDepth(origin)):1;
+            if(order>0&&j){
+              var p=points[j],dist=Math.hypot(p[0],p[1],p[2]);
+              if(dist>sphere){
+                var diff=(dist-sphere)/(.078*CAMZ0),
+                    s=(sphere+.078*CAMZ0*Math.tanh(diff))/dist;
+                points[j]=[p[0]*s,p[1]*s,p[2]*s];
+              }
+            }
+            mult.push((1-.87*Math.pow(t,.89))*(.92+.16*noise())*scale);
+          }
+          var curve=smooth(order?points:points.map(lift),mult,sub);
+          var b={pts:curve.pts,rm:curve.rm,r:width,order:order,from:from,to:to,sub:sub};
+          if(order<2)main.push(b);else edges.push(b);
+          return b;
         }
+        function terminal(b,joint){
+          // Pulse routes use the actual projected tree's world points. No straight
+          // shortcuts across a fork. Each route still takes 21–31 animation ticks.
+          var tail=b.pts,tip=tail[tail.length-1],prev=tail[tail.length-2],
+              dir=norm([tip[0]-prev[0],tip[1]-prev[1],tip[2]-prev[2]]),
+              w=widthsOf(b.rm,b.r),p=makePath(joint?arm.pts.slice(0,joint).concat(tail):tail,
+                joint?base.slice(0,joint).concat(w):w);
+          p.synIdx=makeSynapse(syn,tip,dir,Math.min(S*.011,b.r*.69));
+          paths.push(p);
+        }
+        /* Start each daughter at a real vertex of its parent. Its direction
+           inherits the incoming tangent and peels away gradually. Stagger the
+           forks to avoid opposed branches forming regular crosses. */
+        function sprout(parent,at,sign,reach,order){
+          var line=parent.pts,last=line.length-1,o=line[at],
+              back=line[at-1],next=line[at+1],
+              ahead=norm([next[0]-back[0],next[1]-back[1],next[2]-back[2]]),
+              // Across the view axis, then roll the branch away from the paper.
+              side=norm(v3cross([-sa*ce,se,ca*ce],ahead)),depth=v3cross(ahead,side),
+              roll=(noise()-.5)*1.46,cs=sign*Math.cos(roll),sn=Math.sin(roll),
+              lift=norm([side[0]*cs+depth[0]*sn,side[1]*cs+depth[1]*sn,side[2]*cs+depth[2]*sn]),
+              yaw=.56+noise()*.67,first=.24+noise()*.20,drift=0,sway=0,dir=0,
+              pts=[o],n=order===1?8:order===2?6:4,q=o,
+              local=parent.r*parent.rm[at],width=local*(.395+.23*noise()),
+              start=parent.from+(parent.to-parent.from)*at/last,
+              end=start+(.13+noise()*.15)*(1.19-.19*order);
+          if(order===2&&parent.order===0)width*=.62;
+          for(var m=0;m<n;m++){
+            // Small intervals shape the curved fillet at the fork. Longer strokes
+            // take over once the branch is clear of the parent membrane.
+            var t=m/(n-1),step=reach/n*(.58+.84*t)*(.87+noise()*.26);
+            drift=.49*drift+(noise()-.5)*.41;
+            sway=.69*sway+(noise()-.5)*.52;
+            dir+=drift*t;
+            var theta=first+(yaw-first)*(1-Math.exp(-5*t))+dir,
+                h=Math.sin(theta),f=Math.cos(theta),z=sway*Math.sin(2.4*t),
+                a=step/(Math.sqrt(1+z*z));
+            q=[q[0]+a*(ahead[0]*f+lift[0]*h+depth[0]*z),
+               q[1]+a*(ahead[1]*f+lift[1]*h+depth[1]*z),
+               q[2]+a*(ahead[2]*f+lift[2]*h+depth[2]*z)];
+            pts.push(q);
+          }
+          var b=segment(pts,order,width,start,end);
+          b.parent=parent;b.joint=at;
+          if(order===1){
+            // A small widening on the way into the split and a narrower
+            // continuation on the far side. The child tapers out of the same collar.
+            for(var j=-3;j<=3;j++){
+              var k=at+j;
+              if(k>0&&k<last)parent.rm[k]*=1+.082*Math.exp(-j*j*.35);
+            }
+            for(j=0;j<=b.sub*2;j++)b.rm[j]*=1+.29*Math.pow(1-j/(b.sub*2),2);
+          }
+          if(order<3){
+            var count=b.pts.length-1;
+            sprout(b,Math.round(count*(.31+noise()*.25)),-sign,reach*(.47+noise()*.29),order+1);
+            if(noise()>.28)sprout(b,Math.round(count*(.67+noise()*.18)),sign,reach*(.37+noise()*.24),order+1);
+          }
+          return b;
+        }
+
+        for(var i=0;i<brushRoutes.length;i++){
+          var route=brushRoutes[i],points=[origin],bend=(noise()-.5)*.28,
+              depth=(noise()-.5)*S*.74,roll=(noise()-.5)*S*.27;
+          for(var j=1;j<=6;j++){
+            var u=route[j-1][0]+(noise()-.5)*(.11+.058*j),v=route[j-1][1]+(noise()-.5)*(.11+.058*j),
+                a=u+v*bend,b=v-u*bend,t=j/6;
+            if(i===5&&!portrait)a*=1+t*t*Math.max(0,Math.min(.84,span/(19.6*r)-.96));
+            var px=cx+side*(a*ct-b*st)*r,py=cy+side*(a*st+b*ct)*r,
+                z=plane+t*depth+roll*Math.sin(Math.PI*t)+(noise()-.5)*S*.037;
+            points.push([px,py,z]);
+          }
+          var heavy=i===1||i===4||i===3,width=radius*(heavy?.231:.163),
+              on=.012+i*.022,end=.575+noise()*.102;
+          arm=segment(points,0,width,on,end);
+          arm.radius=radius;
+          var terminals=[],part=arm.pts.length-1,lean=noise()<.5?-1:1;
+          for(j=0;j<5;j++){
+            var at=Math.round(part*(.218+j*.147+(noise()-.5)*.080)),
+                axis=arm.pts[at],parentZ=-sa*ce*axis[0]+se*axis[1]+ca*ce*axis[2],
+                reach=r*(.84+noise()*1.35)*(1-parentZ/CAMZ0),
+                direction=j%2?lean:-lean,
+                twig=sprout(arm,at,direction,reach,1);
+            if(j%2||j===2&&noise()<.78)terminals.push(twig);
+            if(j%2===1)sprout(arm,at+3,-direction,reach*(.43+.3*noise()),2);
+          }
+          base=widthsOf(arm.rm,arm.r);
+          terminal(arm,0);
+          terminals.forEach(function(t){terminal(t,t.joint);});
+        }
+        for(var k=0;k<main.length;k++){
+          puncta=puncta.concat(makePuncta(main[k].pts,main[k].order===0?5:2));
+        }
+        var specks=[];
+        for(k=0;k<16;k++){
+          var an=R(0,6.283),rr=Math.sqrt(Math.random())*.48;
+          specks.push([Math.cos(an)*rr,Math.sin(an)*rr,R(.02,.05)]);
+        }
+        return {M:M,ax:CX,ay:CY,blue:index>0,radius:radius,soma:soma,
+                branches:main,twigs:edges,paths:paths,syn:syn,puncta:puncta,specks:specks};
       }
       function build(){
-        nets=[]; vesicles=[]; pulses=[];
-        var count=Math.max(1, Math.min(2, Math.round(W/1100)+1)), n,j;
-        for(n=0;n<count;n++){
-          var nn=buildNeuron();
-          /* World position — these two sit at the CENTRE of the brain, and the
-             whole scene is projected about (CX,CY). At CD=1 model units equal
-             screen pixels at z=0, so these offsets reproduce the original
-             opening composition exactly. */
-          nn.M = count===1 ? [0,0,0]
-                           : (n===0 ? [-W*0.18,-H*0.06, S*0.06]
-                                    : [ W*0.18, H*0.10,-S*0.06]);
-          nn.ax = CX; nn.ay = CY;
-          nn.blue = (n!==0);
-          nn.soma = {shape:makeSomaShape(), asp:R(1.0,1.26), tilt:R(0,3.14)};
-          nn.puncta=[];
-          for(j=0;j<nn.branches.length;j++){ nn.puncta=nn.puncta.concat(makePuncta(nn.branches[j].pts,3)); }
-          nn.specks=[];
-          for(j=0;j<16;j++){ var an=R(0,6.283), rr=Math.sqrt(Math.random())*0.48;
-            nn.specks.push([Math.cos(an)*rr, Math.sin(an)*rr, R(0.02,0.05)]); }
-          /* Outgrowth order: a process starts extending once the growth front
-             reaches its base, so the arbor unfurls from the soma outward and
-             daughter branches sprout after their parent. */
-          var maxD=1;
-          nn.branches.forEach(function(b){
-            var p0=b.pts[0], p1=b.pts[b.pts.length-1];
-            b.d0=Math.hypot(p0[0],p0[1],p0[2]);
-            b.d1=Math.max(b.d0, Math.hypot(p1[0],p1[1],p1[2]));
-            if(b.d1>maxD) maxD=b.d1;
-          });
-          nn.maxD=maxD;
-          nn.branches.forEach(function(b){
-            b.gA=b.d0/maxD;
-            b.gB=Math.max(b.gA+0.06, b.d1/maxD);
-          });
-          nn.puncta.forEach(function(p){
-            p.d=Math.hypot(p.p[0],p.p[1],p.p[2]);
-          });
-          /* precomputed here because drawSynapses' lazy version would measure
-             from the world origin once the neuron has been moved */
-          nn.syn.forEach(function(s){ s.d=Math.hypot(s.pt[0],s.pt[1],s.pt[2]); });
-          shiftNet(nn,nn.M);            /* local coords -> world coords */
-          nets.push(nn);
-        }
+        nets=[];vesicles=[];pulses=[];
+        var count=Math.max(1,Math.min(2,Math.round(W/1100)+1));
+        for(var n=0;n<count;n++)nets.push(buildPortrait(n,count));
         buildFibers();
       }
+
       /* Fixed focal length, moving camera: F stays put and CAMZ = CAMZ0*CD, so
          pulling CD up dollies the camera back and widens what fits on screen.
          At CD=1 this is identical to the original close-up (scale 1 at z=0). */
@@ -5864,17 +6262,15 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
           nn=buildNeuron();
           nn.M=[0,0,0]; nn.ax=0; nn.ay=0; nn.blue=(base===COL.BLU);
           nn.soma={shape:makeSomaShape(), asp:R(1.0,1.26), tilt:R(0,3.14)};
-          nn.maxD=1;
           nn.puncta=[];
           for(i=0;i<nn.branches.length;i++){
-            nn.branches[i].gA=null;          /* fully grown */
             nn.puncta=nn.puncta.concat(makePuncta(nn.branches[i].pts,3));
           }
           nn.specks=[];
           for(i=0;i<16;i++){ var an=R(0,6.283), rr=Math.sqrt(Math.random())*0.48;
             nn.specks.push([Math.cos(an)*rr,Math.sin(an)*rr,R(0.02,0.05)]); }
         }
-        for(i=0;i<nn.syn.length;i++){ nn.syn[i].d=0; nn.syn[i].glow=0; }
+        for(i=0;i<nn.syn.length;i++){ nn.syn[i].glow=0; }
 
         /* projected bounds, so the cell is centred and fills the sprite */
         var minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9,pr;
@@ -5901,14 +6297,14 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
         x=g;                                 /* redirect the shared renderers */
 
         var col=nn.blue?COL.BLU:COL.GRN;
-        x.globalCompositeOperation="lighter";
+        x.globalCompositeOperation=COL.dark?"lighter":"source-over";
         for(i=0;i<nn.branches.length;i++){
           var b=nn.branches[i];
-          drawFiber(b.pts,b.rm,b.r,col,0,0);
+          drawFiber(b.pts,b.rm,b.r,col,0,0,b);
         }
-        drawSynapses(nn,1);
+        drawSynapses(nn);
         drawSoma(nn);
-        x.globalCompositeOperation="lighter";
+        x.globalCompositeOperation=COL.dark?"lighter":"source-over";
         drawPuncta(nn.puncta,0,0);
 
         S=keep.S; x=keep.x; CAMZ=keep.CAMZ; F=keep.F;
@@ -6399,7 +6795,7 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
         cv2.width=cv2.height=PX*SSp;
         var g=cv2.getContext("2d");
         g.setTransform(SSp,0,0,SSp,0,0);
-        g.globalCompositeOperation="lighter";
+        g.globalCompositeOperation=COL.dark?"lighter":"source-over";
         g.lineCap="round"; g.lineJoin="round";
         /* a private camera, mirroring project() but in sprite space */
         var tilt=0.16, cyw=Math.cos(yaw), syw=Math.sin(yaw),
@@ -6422,9 +6818,9 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
              zoom; a sibling is stamped at roughly the sprite's own size, so
              the same numbers scaled down slightly keep the wiring reading the
              same weight relative to the cells. */
-          g.strokeStyle=rgba([70,215,195],0.10); g.lineWidth=1.3;
+          g.strokeStyle=rgba(COL.link,0.10); g.lineWidth=1.3;
           g.beginPath(); g.moveTo(A.sx,A.sy); g.lineTo(B.sx,B.sy); g.stroke();
-          g.strokeStyle=rgba([150,255,225],0.20); g.lineWidth=0.5;
+          g.strokeStyle=rgba(COL.linkHot,0.20); g.lineWidth=0.5;
           g.beginPath(); g.moveTo(A.sx,A.sy); g.lineTo(B.sx,B.sy); g.stroke();
         }
         /* far cells first, exactly as drawBrain does */
@@ -6531,8 +6927,7 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
         /* ⚠️ THE PARTIAL SEGMENT. Without this the beam could only ever end on
            a vertex, so it grew in n discrete jumps and looked like a handful of
            static frames rather than something extending. Interpolating the
-           leading segment is what makes the growth continuous — the same trick
-           grownPart() uses for the neurites. */
+           leading segment is what makes the growth continuous. */
         if(fr>0.0001 && lim+1<n){
           a1=W.length?W[W.length-1]:beamW(B,list[lim],sw);
           b1=beamW(B,list[lim+1],sw);
@@ -6569,11 +6964,11 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
            wide, very faint ones are what tip it over into looking luminous.
            Cheap: same path, five strokes, no per-pixel filtering. */
         for(i=0;i<BEAM_PASS.length;i++){
-          x.strokeStyle=passStyle(BEAM_GLOW,alpha*BEAM_PASS[i][1],gr);
+          x.strokeStyle=passStyle(COL.dark?BEAM_GLOW:COL.ochre,alpha*BEAM_PASS[i][1],gr);
           x.lineWidth=BEAM_PASS[i][0]*scale;
           x.stroke();
         }
-        x.strokeStyle=passStyle(BEAM_CORE,alpha*0.78,gr);
+        x.strokeStyle=passStyle(COL.dark?BEAM_CORE:COL.bronze,alpha*0.78,gr);
         x.lineWidth=Math.max(0.9,1.6*scale); x.stroke();
         /* the reaching tip — a real glow sprite, so the growing end blooms
            instead of stopping dead */
@@ -6789,11 +7184,11 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
           al=Math.min(A._a,B._a); if(al<=0) continue;
           var soft=1-Math.min(1,(A._coc+B._coc)/22);   /* blurry pairs, fainter */
           cp=linkCP(A,B,L.bow);
-          x.strokeStyle=rgba([70,215,195],0.10*al*glowUp*(0.35+0.65*soft));
+          x.strokeStyle=rgba(COL.link,0.10*al*glowUp*(0.35+0.65*soft));
           x.lineWidth=1.9;
           x.beginPath(); x.moveTo(A._p.sx,A._p.sy);
           x.quadraticCurveTo(cp[0],cp[1],B._p.sx,B._p.sy); x.stroke();
-          x.strokeStyle=rgba([150,255,225],0.20*al*glowUp*soft);
+          x.strokeStyle=rgba(COL.linkHot,0.20*al*glowUp*soft);
           x.lineWidth=0.7;
           x.stroke();                       /* same curve, thinner bright core */
         }
@@ -6862,104 +7257,173 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
       }
 
       /* ---- neurite drawn as a variable-width ribbon (beaded, irregular) ---- */
-      /* How much of a process exists yet. Returns the leading portion of the
-         polyline (with the tip interpolated so it extends smoothly rather than
-         snapping point to point), or null if it has not started growing. */
-      function grownPart(b,g){
-        if(b.gA==null) return b;
-        var f=(g-b.gA)/(b.gB-b.gA);
-        if(f<=0) return null;
-        if(f>=1) return b;
-        var pts=b.pts, n=pts.length, at=(n-1)*f, i=Math.floor(at), t=at-i;
-        /* The growing tip moves every frame; its storage does not have to.
-           Keep original world points shared and reuse only the temporary tip. */
-        var part=b._grown||(b._grown={pts:[],rm:b.rm?[]:null,tip:[0,0,0]}),
-            op=part.pts, orm=part.rm, j;
-        op.length=i+1; if(orm) orm.length=i+1;
-        for(j=0;j<=i;j++){op[j]=pts[j];if(orm)orm[j]=b.rm[j];}
-        if(i+1<n && t>0){
-          var a=pts[i], c=pts[i+1], tip=part.tip;
-          tip[0]=a[0]+(c[0]-a[0])*t; tip[1]=a[1]+(c[1]-a[1])*t; tip[2]=a[2]+(c[2]-a[2])*t;
-          op.push(tip);
-          if(orm) orm.push(b.rm[i]+(b.rm[i+1]-b.rm[i])*t);
+
+      /* Texture follows the branch through the full camera turn. */
+      var filaments=new WeakMap(),fiberProjection=[],fiberWidth=[],fiberNX=[],fiberNY=[],fiberShift=[];
+      function fibrePlate(branch){
+        var a=branch.pts||branch.tgt,n=a.length,first=a[0],last=a[n-1],
+            noise=stipple((last[0]*31+last[1]*191+last[2]*163)|0),calibre=[],skew=[],detail=[],
+            stem=branch.order===0||(!first[0]&&!first[1]&&!first[2]),
+            free=!!branch.puncta,post=!!branch.tgt,tilt=noise()-.5,grain=1;
+        var axon=n>55&&!free,weight=post?.62:free?.49:axon?.58:1;
+        for(var i=0;i<n;i++){
+          var t=i/(n-1),rm=branch.rm?branch.rm[i]:1;
+          tilt=tilt*.8+(noise()-.5)*.45;
+          grain=.65*grain+.35*(.82+.36*noise());
+          skew.push(tilt);
+          var w=(.65+.35*rm)*grain*weight;
+          if(post)w*=.06+.9*Math.sin(Math.PI*t);
+          else if(free)w*=.05+Math.min(1,Math.min(t,1-t)*9);
+          else if(stem)w*=.96-.32*t;
+          else w*=.79-.31*t;
+          // Finish in a pointed membrane at terminals. The centreline is unmodified.
+          if(!post&&!free)w*=.67+.33*Math.min(1,rm);
+          if(branch.order!=null){
+            w=(.055+.945*rm)*grain*(branch.order===0?1.04:1.03);
+            // Give the end of the parent membrane a fine point. Bring the
+            // daughter up from inside its parent, with no square cut at its base.
+            w*=.3+.7*Math.min(1,(1-t)*9);
+            if(branch.order===1)w*=Math.min(1,t*7.5);
+          }
+          calibre.push(w);
+          if(post||i<2||i>=n-1||noise()>(free?.12:axon?.18:.63))continue;
+          if(branch.order===1&&i<5||stem&&t<.17||t>.93)continue;
+          var dir=norm([a[i+1][0]-a[i-1][0],a[i+1][1]-a[i-1][1],a[i+1][2]-a[i-1][2]]),
+              u=perpOf(dir),v=v3cross(dir,u),angle=noise()*6.2832,
+              c=Math.cos(angle),s=Math.sin(angle),q=noise(),long=q>.79&&!free,
+              len=branch.r*(long?.90+noise()*1.20:.36+noise()*.70)*Math.min(1,.46+.61*rm),
+              bend=long?.4+noise()*.93:(noise()-.4)*.98,
+              twist=noise()-.5,side=[];
+          for(var j=0;j<3;j++){
+            var across=u[j]*c+v[j]*s;
+            side.push(a[i][j]+len*(across+dir[j]*bend));
+            side.push(a[i][j]+len*(across*.56+dir[j]*(bend*.46+twist*.6)));
+          }
+          detail.push({at:i,tip:[side[0],side[2],side[4]],knee:[side[1],side[3],side[5]],
+            dot:noise()>.31,wide:.53+noise()*.76,p:{},q:{}});
         }
-        return op.length<2?null:part;
+        var result={w:calibre,shift:skew,stem:stem,free:free,post:post,details:detail};
+        if(post){
+          result.curve=smooth(a,calibre,4);
+          result.w=result.curve.rm;
+          result.shift=result.w.map(function(_,k){return skew[Math.floor(k/4)];});
+        }
+        filaments.set(branch,result);return result;
       }
-      /* Scratch storage is shared by sequential fibre draws, including the
-         offscreen morphology painter. Geometry and all three glow layers stay
-         identical; each normal is calculated once instead of four to six times. */
-      var fiberProjection=[],fiberWidth=[],fiberNX=[],fiberNY=[];
-      function fiberRibbon(n,mul){
-        var pj=fiberProjection,hw=fiberWidth,i,w;
+      function fibreLayer(n,width,offset,texture,style,opacity){
+        var i,p,d,r;
+        x.globalAlpha=Math.min(1,opacity*LIVEA);x.fillStyle=style;
         x.beginPath();
         for(i=0;i<n;i++){
-          w=hw[i]*mul;
-          if(i)x.lineTo(pj[i].sx+fiberNX[i]*w,pj[i].sy+fiberNY[i]*w);
-          else x.moveTo(pj[i].sx+fiberNX[i]*w,pj[i].sy+fiberNY[i]*w);
+          p=fiberProjection[i];r=fiberWidth[i];
+          d=r*(offset+texture*fiberShift[i]+width);
+          if(i)x.lineTo(p.sx+fiberNX[i]*d,p.sy+fiberNY[i]*d);
+          else x.moveTo(p.sx+fiberNX[i]*d,p.sy+fiberNY[i]*d);
         }
         for(i=n-1;i>=0;i--){
-          w=hw[i]*mul;
-          x.lineTo(pj[i].sx-fiberNX[i]*w,pj[i].sy-fiberNY[i]*w);
+          p=fiberProjection[i];
+          d=fiberWidth[i]*(offset+texture*fiberShift[i]-width);
+          x.lineTo(p.sx+fiberNX[i]*d,p.sy+fiberNY[i]*d);
         }
-        x.closePath();
+        x.closePath();x.fill();
       }
-      function fiberPass(n,mul,style){
-        var pj=fiberProjection,hw=fiberWidth;
-        x.globalAlpha=1;x.fillStyle=style;
-        fiberRibbon(n,mul);x.fill();
-        /* Separate cap paths prevent the fill rule cancelling ribbon overlap. */
-        x.beginPath();x.arc(pj[0].sx,pj[0].sy,Math.max(0.3,hw[0]*mul),0,6.2832);x.fill();
-        x.beginPath();x.arc(pj[n-1].sx,pj[n-1].sy,Math.max(0.3,hw[n-1]*mul),0,6.2832);x.fill();
-      }
-      function drawFiber(pts,rm,rad,col,ax,ay){
-        var n=pts.length,pj=fiberProjection,hw=fiberWidth,near=0,sc=0,i,pr,
+      function drawFiber(pts,rm,rad,col,ax,ay,branch){
+        var skin=filaments.get(branch)||fibrePlate(branch);
+        if(skin.post)pts=skin.curve.pts;
+        var n=pts.length,pr,pj=fiberProjection,near=0,sc=0,i,
             minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
         for(i=0;i<n;i++){
           pr=project(pts[i],ax,ay,pj[i]||(pj[i]={}));near+=pr.nf;sc+=pr.sc;
-          hw[i]=Math.min(18,Math.max(0.4,rad*(rm?rm[i]:1)*pr.sc*0.5));
           if(pr.sx<minX)minX=pr.sx;if(pr.sx>maxX)maxX=pr.sx;
           if(pr.sy<minY)minY=pr.sy;if(pr.sy>maxY)maxY=pr.sy;
         }
-        /* Max half-width 18 * widest layer 2.3, plus antialiasing allowance.
-           A ribbon wholly outside this box cannot paint a visible pixel.
-           Sprite painting has another transform and must never be culled. */
-        if(!SPRITE&&(maxX < -44||minX > W+44||maxY < -44||minY > H+44))return;
-        near/=n;sc/=n;
+        if(!SPRITE&&(maxX < -96||minX > W+96||maxY < -96||minY > H+96))return;
+        var free=skin.free,post=skin.post,blue=col.blue,
+            ink=blue?COL.BLU:COL.GRN,high=COL.dark?bright(ink):pigment(ink,[14,20,49],.33),
+            base=rgba(ink,1),shine=rgba(high,1),width=rad*sc/n,depth=near/n,
+            // The receiving side is quiet between impulses. A short bright
+            // segment floating across a fork can otherwise look like a broken twig.
+            strength=(.47+depth*.72)*(COL.dark?(blue?.85:.96):.94)*(free?.79:post?.12+.72*branch.glow:1),
+            fine=SPRITE||width<1.20,limit=SPRITE?.49:.31;
         for(i=0;i<n;i++){
           var a=pj[i>0?i-1:0],b=pj[i<n-1?i+1:n-1],dx=b.sx-a.sx,dy=b.sy-a.sy,
-              len=Math.hypot(dx,dy)||1;
+              len=Math.sqrt(dx*dx+dy*dy)||1;
           fiberNX[i]=-dy/len;fiberNY[i]=dx/len;
+          var w=skin.w[i],shift=skin.shift[i];
+          var radius=rad*pj[i].sc*.57*w;
+          if(skin.stem){
+            var ox=pj[i].sx-pj[0].sx,oy=pj[i].sy-pj[0].sy,span=(branch.radius||S*.128)*pj[0].sc,
+                tail=Math.max(0,1-Math.sqrt(ox*ox+oy*oy)/(span*1.58));
+            radius+=span*.39*tail*tail;
+          }
+          fiberWidth[i]=Math.min(19,Math.max(post?limit*.56:limit,radius));
+          if(branch.order===1&&i===0)fiberWidth[i]=0;
+          fiberShift[i]=shift;
         }
-        var nf=(0.4+near)*LIVEA;
-        if(rad*sc>1.6)fiberPass(n,2.3,rgba(col,(COL.dark?0.06:0.04)*nf));
-        fiberPass(n,1,rgba(col,(COL.dark?0.30:0.20)*nf));
-        fiberPass(n,0.38,rgba(bright(col),(COL.dark?0.42:0.26)*nf));
+        if(!fine&&width>2.2)fibreLayer(n,2.35,0,.12,base,.050*strength*Math.min(1,(width-2.2)/2));
+        if(fine){
+          fibreLayer(n,1.18,0,.08,base,(SPRITE?.61:.48)*strength);
+          fibreLayer(n,.46,0,.35,shine,.55*strength);
+          return;
+        }
+        // Layer the base of the branch into the parent as individual filaments.
+        // Skip broad highlights right over the fork to avoid a bright block.
+        var joined=branch.order===1;
+        // Stained membrane, cytoskeletal bundles, and a thread that strengthens
+        // along the side nearest the light. All passes share the projected normals.
+        fibreLayer(n,1.13,0,.12,base,.32*strength);
+        fibreLayer(n,.62,0,.44,base,.31*strength);
+        if(joined)for(i=0;i<5;i++)fiberWidth[i]*=i*.25;
+        fibreLayer(n,.184,.31,.93,shine,.61*strength);
+        if(!post&&width>2.65){
+          var traces=Math.min(1,(width-2.65)/1.65)*strength;
+          fibreLayer(n,.106,-.58,.5,shine,.48*traces);
+          fibreLayer(n,.062,.78,.3,shine,.32*traces);
+        }
+        if(!skin.details.length)return;
+        var arr=skin.details,d,p,t,j,dot;
+        var visible=Math.min(1,(width-1.2)/1.78)*LIVEA;
+        x.globalAlpha=Math.min(.85,.48*strength)*visible;
+        x.strokeStyle=base;x.lineWidth=Math.min(1.3,Math.max(.55,width*.096));
+        x.beginPath();
+        for(j=0;j<arr.length;j++){
+          d=arr[j];if(d.at>=n-1)break;
+          p=pj[d.at];t=project(d.tip,ax,ay,d.p);var q=project(d.knee,ax,ay,d.q);
+          x.moveTo(p.sx,p.sy);x.quadraticCurveTo(q.sx,q.sy,t.sx,t.sy);
+        }
+        x.stroke();x.fillStyle=shine;
+        x.globalAlpha=Math.min(.92,.67*strength)*visible;
+        x.beginPath();
+        for(j=0;j<arr.length;j++){
+          d=arr[j];if(d.at>=n-1)break;
+          p=pj[d.at];t=d.p;dot=Math.max(.45,Math.min(2.2,d.wide*rad*p.sc*.108));
+          x.moveTo(t.sx+dot,t.sy);x.arc(t.sx,t.sy,dot,0,6.2832);
+          if(d.dot){
+            var k=fiberWidth[d.at]*d.wide*.65;
+            var xx=p.sx+fiberNX[d.at]*k,yy=p.sy+fiberNY[d.at]*k;
+            x.moveTo(xx+dot*.72,yy);x.arc(xx,yy,dot*.72,0,6.2832);
+          }
+        }
+        x.fill();
       }
-      function drawPuncta(list,ax,ay,reach){
+      function drawPuncta(list,ax,ay){
         for(var i=0;i<list.length;i++){
-          /* a punctum only exists once the process carrying it has grown past it */
-          if(reach!=null && list[i].d!=null && list[i].d>reach) continue;
+
           var pr=project(list[i].p,ax,ay);
-          drawSprite(COL.redS, pr.sx, pr.sy, Math.max(1.4,list[i].s*pr.sc*2.0), (COL.dark?0.72:0.45)*(0.4+pr.nf));
+          drawSprite(COL.redS,pr.sx,pr.sy,Math.min(16,Math.max(1.5,list[i].s*pr.sc*1.58)),Math.min(1,(COL.dark?0.85:0.75)*(0.4+pr.nf)));
         }
       }
       /* ---- synapses: postsynaptic target + presynaptic bouton (flashes on arrival) ---- */
-      function drawSynapses(nn,g){
+      function drawSynapses(nn){
         var scol = nn.blue?COL.BLU:COL.GRN;   // postsynaptic process matches its neuron, not a fixed blue
-        var reach = (g==null?1:g)*nn.maxD;
         for(var i=0;i<nn.syn.length;i++){
           var s=nn.syn[i];
-          /* a synapse only forms once its terminal has grown out to meet the
-             partner — it eases in over the last stretch rather than popping */
-          if(s.d==null) s.d=Math.hypot(s.pt[0],s.pt[1],s.pt[2]);
-          var appear=(reach-s.d)/(0.14*nn.maxD);
-          if(appear<=0){ s.glow*=0.93; continue; }
-          if(appear>1) appear=1;
-          drawFiber(s.tgt, null, S*0.010*(1+s.glow*0.8)*appear, scol, nn.ax, nn.ay);
+
+          drawFiber(s.tgt, null, S*0.010*(1+s.glow*0.8), scol, nn.ax, nn.ay,s);
           var bp=project(s.pt,nn.ax,nn.ay);
-          drawSprite(COL.redS, bp.sx, bp.sy, Math.max(2, s.r*bp.sc*1.6*(1+s.glow*0.9)),
-                     Math.min(1,(COL.dark?0.7:0.45)+s.glow*0.35)*appear);
-          if(s.glow>0.03) drawSprite(COL.core, bp.sx, bp.sy, Math.max(2, s.r*bp.sc*1.3*s.glow), s.glow*0.85*appear);
+          drawSprite(COL.redS, bp.sx, bp.sy, Math.min(26,Math.max(2, s.r*bp.sc*1.42*(1+s.glow*0.9))),
+                     Math.min(1,(COL.dark?0.7:0.45)+s.glow*0.35));
+          if(s.glow>0.03) drawSprite(COL.core, bp.sx, bp.sy, Math.max(2, s.r*bp.sc*1.3*s.glow), s.glow*0.85);
           s.glow*=0.93;
         }
       }
@@ -6987,43 +7451,159 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
           drawSprite(COL.redS, pr.sx, pr.sy, Math.max(1.2, v.size*pr.sc*1.7), v.life*(COL.dark?0.85:0.55));
         }
       }
-      /* ---- irregular, non-spherical cell body ---- */
-      function drawSoma(nn){
-        var sp=project(nn.M,nn.ax,nn.ay), Rr=S*0.128*sp.sc, sh=nn.soma.shape,
-            asp=nn.soma.asp, tl=nn.soma.tilt+rotY*0.3, ct=Math.cos(tl), st=Math.sin(tl),
-            col=nn.blue?COL.BLU:COL.GRN, i;
-        function outline(scale){
-          x.beginPath();
-          for(i=0;i<sh.length;i++){
-            var a=sh[i].a, rr=sh[i].r*Rr*scale,
-                lx=Math.cos(a)*rr*asp, ly=Math.sin(a)*rr/asp,
-                px=sp.sx+lx*ct-ly*st, py=sp.sy+lx*st+ly*ct;
-            if(i) x.lineTo(px,py); else x.moveTo(px,py);
+      /* A reusable granular stain, independent of the contour and the nucleus.
+         Texture is generated once per channel, never on every animation frame. */
+      function cellPlate(blue){
+        var p=field(288),noise=stipple(blue?1777:881),dark=COL.dark,
+            channel=blue?COL.BLU:COL.GRN,second=dark?(blue?[97,206,255]:[78,160,240]):(blue?[58,118,170]:[87,84,166]),
+            high=dark?pigment(channel,[255,255,242],.77):pigment(channel,[16,12,40],.51),
+            fleck=dark?(blue?[249,161,214]:[194,240,172]):[125,49,49];
+        var cloud=glowSprite(channel),spot=glowSprite(second),pin=glowSprite(high);
+        p.translate(144,144);
+        p.globalCompositeOperation=dark?"lighter":"source-over";
+        var i,j,t,a,b,r,s,d;
+        for(i=0;i<120;i++){
+          t=noise()*6.2832;d=61+noise()*47;a=Math.cos(t)*d;b=Math.sin(t)*d;
+          s=5+noise()*25;
+          p.globalAlpha=.07+noise()*.14;p.drawImage(i%3?cloud:spot,a-s,b-s,s*2,s*2);
+        }
+        // Granules in small clusters leave darker gaps between cytoplasmic strands.
+        for(i=0;i<360;i++){
+          t=noise()*6.2832;d=47+noise()*78;
+          var cx=Math.cos(t)*d,cy=Math.sin(t)*d;
+          for(j=0;j<9;j++){
+            a=cx+(noise()-.5)*22;b=cy+(noise()-.5)*22;
+            r=.34+noise()*noise()*1.55;
+            p.globalAlpha=.17+noise()*.63;
+            p.fillStyle=rgba(j===8?fleck:j%2?high:second,1);
+            if(r>1.3)p.drawImage(j%2?pin:spot,a-r*3,b-r*3,r*6,r*6);
+            p.beginPath();p.arc(a,b,r,0,6.2832);p.fill();
           }
-          x.closePath();
         }
-        x.globalCompositeOperation = COL.dark?"lighter":"source-over";
-        drawSprite(nn.blue?COL.bluS:COL.grnS, sp.sx, sp.sy, Rr*2.0, COL.dark?0.34:0.20);
-        var g=x.createRadialGradient(sp.sx,sp.sy,Rr*0.1,sp.sx,sp.sy,Rr*1.15);
-        g.addColorStop(0,rgba(bright(col),COL.dark?0.50:0.32));
-        g.addColorStop(0.55,rgba(col,COL.dark?0.34:0.22));
-        g.addColorStop(1,rgba(col,0));
-        x.globalAlpha=LIVEA; x.fillStyle=g; outline(1); x.fill();
-        x.lineWidth=Math.max(1,Rr*0.05); x.strokeStyle=rgba(bright(col),COL.dark?0.5:0.3); outline(1); x.stroke();
-        /* The nucleus is a dark centre punched into the glow. On the page that
-           is a plain dark fill over the background. Inside a sprite there is
-           no background to sit on and the sprite is composited additively, so
-           a dark fill would ADD a purple blob instead of reading dark — there
-           it has to erase instead, leaving a genuine hole. */
-        x.globalCompositeOperation = SPRITE ? "destination-out" : "source-over";
-        var ng=x.createRadialGradient(sp.sx+Rr*0.06,sp.sy+Rr*0.05,Rr*0.06,sp.sx,sp.sy,Rr*0.64);
-        ng.addColorStop(0,"rgba(52,15,60,0.90)"); ng.addColorStop(0.7,"rgba(44,12,50,0.58)"); ng.addColorStop(1,"rgba(44,12,50,0)");
-        x.globalAlpha=(COL.dark?0.9:0.4)*LIVEA; x.fillStyle=ng; outline(0.6); x.fill();
-        x.globalCompositeOperation = COL.dark?"lighter":"source-over";
+        for(i=0;i<820;i++){
+          t=noise()*6.2832;d=Math.sqrt(noise())*44;
+          a=Math.cos(t)*d;b=Math.sin(t)*d*.93;
+          r=.4+noise()*noise()*1.3;
+          p.globalAlpha=.17+noise()*.47;p.fillStyle=rgba(i%5?second:high,1);
+          p.beginPath();p.arc(a,b,r,0,6.284);p.fill();
+        }
+        return p.canvas;
+      }
+      var contours=new WeakMap();
+      function membrane(nn){
+        var roots=nn.branches.filter(function(b){
+          var v=b.pts[0];return v[0]===nn.M[0]&&v[1]===nn.M[1]&&v[2]===nn.M[2];
+        }).map(function(b){return {b:b,q:{}};});
+        var sh=nn.soma.shape,ring=[];
+        for(var i=0;i<72;i++){
+          var a=6.2831853*i/72,at=i*sh.length/72,k=Math.floor(at),h=at-k;
+          ring.push({u:Math.cos(a),v:Math.sin(a),r:.74+.42*(sh[k].r*(1-h)+sh[(k+1)%sh.length].r*h-1)});
+        }
+        var outline={roots:roots,ring:ring};contours.set(nn,outline);return outline;
+      }
+      function cellOutline(nn,sp,r){
+        var skin=contours.get(nn)||membrane(nn),ring=skin.ring,roots=skin.roots,
+            theta=nn.soma.tilt+rotY*.3,ct=Math.cos(theta),st=Math.sin(theta),asp=1+(nn.soma.asp-1)*.56,
+            i,j,b,p,q,k,ux,uy,len,root;
+        for(i=0;i<roots.length;i++){
+          root=roots[i];b=root.b;
+          // Anchor the cell edge to the projected root, even when foreshortened.
+          // Use a continuous blend around the edge. Selecting the nearest point
+          // alone makes the membrane step sideways as a foreshortened branch turns.
+          var min=.89*r,limit=Math.min(b.pts.length-1,20),ax=0,ay=0,total=0;
+          for(j=2;j<=limit;j++){
+            q=project(b.pts[j],nn.ax,nn.ay,root.q);
+            ux=q.sx-sp.sx;uy=q.sy-sp.sy;
+            var gap=(ux*ux+uy*uy)/(min*min)-1,weight=1/(.079+gap*gap);
+            ax+=ux*weight;ay+=uy*weight;total+=weight;
+          }
+          len=Math.sqrt(ax*ax+ay*ay)||1;
+          root.u=ax/len;root.v=ay/len;root.weight=Math.min(1,len/(total*min||1));
+        }
+        for(i=0;i<ring.length;i++){
+          p=ring[i];ux=p.u*ct-p.v*st;uy=p.u*st+p.v*ct;
+          var tail=0,base=p.r*(1+(asp-1)*(p.u*p.u-p.v*p.v));
+          for(j=0;j<roots.length;j++){
+            root=roots[j];k=root.u*ux+root.v*uy;
+            if(k>.56){k*=k;k*=k;k*=k;k*=k;tail=Math.max(tail,root.weight*(.30*k+.38*k*k*k));}
+          }
+          p.x=r*ux*(base+tail);p.y=r*uy*(base+tail);
+        }
+        skin.angle=theta;skin.asp=asp;
+        return skin;
+      }
+      function drawSoma(nn){
+        var sp=project(nn.M,nn.ax,nn.ay),r=(nn.radius||S*.128)*sp.sc;
+        if(!SPRITE&&(sp.sx< -2.8*r||sp.sy< -2.8*r||sp.sx>W+2.8*r||sp.sy>H+2.8*r))return;
+        var blue=nn.blue,dark=COL.dark,col=blue?COL.BLU:COL.GRN,high=dark?bright(col):pigment(col,[11,17,41],.45),
+            cold=blue?COL.bluS:COL.grnS,comp=dark?"lighter":"source-over",
+            skin=cellOutline(nn,sp,r),ring=skin.ring,roots=skin.roots,theta=skin.angle,asp=skin.asp,
+            i,j,p,q,ux,uy,root,detail=!SPRITE&&r>12;
+        x.save();x.translate(sp.sx,sp.sy);
+        x.globalCompositeOperation=comp;
+        drawSprite(cold,0,0,2.55*r,dark?.24:.13);
+        x.globalAlpha=LIVEA;
+        var last=ring[ring.length-1],first=ring[0];
+        x.beginPath();x.moveTo((first.x+last.x)*.5,(first.y+last.y)*.5);
+        for(i=0;i<ring.length;i++){
+          p=ring[i];q=ring[(i+1)%ring.length];x.quadraticCurveTo(p.x,p.y,(p.x+q.x)*.5,(p.y+q.y)*.5);
+        }
+        x.closePath();
+        // Densely bundled roots transmit only a fraction of the light behind
+        // the cytoplasm. Preserve the intensity variation in the overlying stain.
+        x.globalCompositeOperation="source-over";
+        var ground=dark?[6,12,25]:[244,242,237];
+        x.fillStyle=wash(x.createRadialGradient(0,0,0,0,0,r*1.36),[
+          0,rgba(ground,.98),.35,rgba(ground,.93),.6,rgba(ground,.68),.79,rgba(ground,.38),1,rgba(ground,0)]);
+        x.fill();x.globalCompositeOperation=comp;
+        x.fillStyle=wash(x.createRadialGradient(-r*.11,-r*.08,r*.15,0,0,r*1.35),[
+          0,rgba(col,.23),.29,rgba(col,dark?.27:.32),.55,rgba(col,.19),.78,rgba(col,.11),1,rgba(col,0)]);
+        x.fill();
+        x.lineWidth=Math.max(.64,.019*r);x.strokeStyle=wash(x.createLinearGradient(-r,-r,r,r),[
+          0,rgba(col,.09),.17,rgba(high,.82),.45,rgba(col,.32),.78,rgba(high,.62),1,rgba(col,.1)]);
+        x.stroke();
+        if(detail){
+          x.save();x.clip();
+          x.save();x.rotate(theta);x.globalAlpha=LIVEA*(dark?.69:.77);
+          x.drawImage(blue?COL.bluBody:COL.grnBody,-1.28*r,-1.28*r,2.56*r,2.56*r);x.restore();
+          x.lineWidth=Math.max(.5,r*.009);x.strokeStyle=rgba(high,dark?.24:.26);
+          x.beginPath();
+          for(i=0;i<roots.length;i++){
+            root=roots[i];ux=root.u*r;uy=root.v*r;
+            for(j=-3;j<=3;j++){
+              var s=j*.042,w=(j<0?-1:1)*(.46+.052*Math.abs(j));
+              x.moveTo(ux*1.34-uy*s*.26,uy*1.34+ux*s*.26);
+              x.bezierCurveTo(ux*.66-uy*s,uy*.66+ux*s,ux*.54-uy*w,uy*.54+ux*w,-ux*.07-uy*w*.93,-uy*.07+ux*w*.93);
+            }
+          }
+          x.stroke();x.restore();
+        }
+        // Optical section through the nucleus, even on the miniature arbors.
+        x.rotate(theta);x.scale(asp,1/asp);
+        x.translate(-.055*r,.024*r);
+        x.globalCompositeOperation="source-over";
+        var nucleus=dark?[9,13,39]:[248,245,233];
+        x.fillStyle=wash(x.createRadialGradient(-.04*r,-.04*r,r*.02,0,0,.525*r),[
+          0,rgba(nucleus,.99),.65,rgba(nucleus,.96),.80,rgba(nucleus,.87),1,rgba(nucleus,0)]);
+        x.beginPath();x.arc(0,0,.54*r,0,6.2832);x.fill();
+        x.globalCompositeOperation=comp;
+        if(detail){
+          var nuclear=dark?(blue?[155,138,248]:[81,155,255]):[70,66,149];
+          x.fillStyle=wash(x.createRadialGradient(-.22*r,.12*r,.035*r,0,0,.398*r),[
+            0,rgba(nuclear,.28),.62,rgba(nuclear,.09),1,rgba(nuclear,.26)]);
+          x.beginPath();x.ellipse(0,0,r*.413,r*.38,-.38,0,6.2832);x.fill();
+          x.strokeStyle=rgba(high,.38);x.lineWidth=Math.max(.62,.012*r);x.stroke();
+          x.globalAlpha=LIVEA*(dark?.73:.62);
+          x.drawImage(blue?COL.bluBody:COL.grnBody,99,99,90,90,-.40*r,-.40*r,.8*r,.8*r);
+          drawSprite(cold,-.128*r,.11*r,.173*r,.51);
+          x.fillStyle=rgba(nuclear,.4);x.globalAlpha=LIVEA;
+          x.beginPath();x.arc(-.128*r,.11*r,.063*r,0,6.2832);x.fill();
+        }
         for(i=0;i<nn.specks.length;i++){
-          drawSprite(COL.redS, sp.sx+nn.specks[i][0]*Rr, sp.sy+nn.specks[i][1]*Rr, nn.specks[i][2]*Rr*1.1, COL.dark?0.8:0.5);
+          p=nn.specks[i];
+          drawSprite(i%6===0?COL.redS:cold,p[0]*r*1.69,p[1]*r*1.69,p[2]*r*1.36,dark?.64:.57);
         }
-        x.globalAlpha=1;
+        x.restore();x.globalAlpha=1;
       }
       /* ---- elongated glowing action-potential wave ---- */
       function drawPulse(p){
@@ -7040,25 +7620,81 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
           var f=a.f<0?0:(a.f>1?1:a.f);
           /* glow thickness tracks the local calibre of the process */
           var hw=(a.w!=null)? a.w*a.pr.sc*0.5 : (1.6*a.pr.sc);
-          var ry=Math.max(1.0, hw*2.0*(0.55+0.45*f));
+          var ry=Math.min(17,Math.max(1.0,hw*1.8*(0.55+0.45*f)));
           drawSpriteRot(p.spr, a.pr.sx, a.pr.sy, ry*2.7, ry, ang, f*f*0.85);
         }
         if(d<=P.total && samp.length){
           var hd=samp[samp.length-1], hang=0;
           if(samp.length>1) hang=Math.atan2(hd.pr.sy-samp[samp.length-2].pr.sy, hd.pr.sx-samp[samp.length-2].pr.sx);
           var hhw=(hd.w!=null)? hd.w*hd.pr.sc*0.5 : (2.2*hd.pr.sc);
-          var hry=Math.max(1.6, hhw*2.7), hrx=hry*2.9;
+          var hry=Math.min(22,Math.max(1.8,hhw*2.2)),hrx=hry*2.7;
           drawSpriteRot(p.spr, hd.pr.sx, hd.pr.sy, hrx, hry, hang, 1);
           drawSpriteRot(COL.core, hd.pr.sx, hd.pr.sy, hrx*0.52, hry*0.5, hang, 1);
         }
       }
-      function drawScene(){
-        /* ONE orientation for everything on screen — the two live cells and
-           every cell of the brain — so the whole assembly moves as one body
-           instead of a spinning cell in front of a static picture. */
-        /* continuous spin + every scripted turn, all on one axis */
+      /* The ink artist and the animated scene look through the same lens.
+         This small interface exists only for the duration of the opening. */
+      function orient(){
         var oy=rotY + TURN*1.5708 + TURN2*0.7854, ox=rotX;
         _cy=Math.cos(oy); _sy=Math.sin(oy); _cx=Math.cos(ox); _sx=Math.sin(ox);
+      }
+      function traceOpening(){
+        // Paint the full colour frame once. The wash exposes these exact pixels.
+        resize();drawScene();
+        return nets.map(function(nn){
+          var centre=project(nn.M,nn.ax,nn.ay),r=nn.radius*centre.sc,
+              cell=cellOutline(nn,centre,r);
+          return {
+            x:centre.sx,y:centre.sy,r:r,angle:cell.angle,asp:cell.asp,
+            ring:cell.ring.map(function(p){return [p.x,p.y];}),
+            strokes:nn.branches.concat(nn.twigs).map(function(b){
+              var points=b.pts.map(function(v,i){
+                var q=project(v,nn.ax,nn.ay);
+                return [q.sx,q.sy,b.r*q.sc*b.rm[i]];
+              });
+              return {pts:points,width:b.r*centre.sc,from:b.from,to:b.to,order:b.order};
+            })
+          };
+        });
+      }
+      /* Many fine terminal processes share a single pass per calibre. They are
+         projected in 3D individually without allocating new paths on each frame. */
+      function drawTwigs(nn,col){
+        var list=nn.twigs,dark=COL.dark;
+        x.fillStyle=rgba(col,1);
+        for(var order=3;order>=2;order--){
+          var scale=Math.min(1,1.52/CD);
+          x.globalAlpha=LIVEA*(order===2?(dark?.66:.69):(dark?.49:.52))*Math.sqrt(scale);
+          x.beginPath();
+          for(var i=0;i<list.length;i++){
+            var b=list[i];
+            if(b.order!==order)continue;
+            var count=b.pts.length,j,p,q,m,len;
+            for(j=0;j<count;j++){
+              project(b.pts[j],nn.ax,nn.ay,fiberProjection[j]||(fiberProjection[j]={}));
+            }
+            for(j=0;j<count;j++){
+              p=fiberProjection[j];
+              var prev=fiberProjection[j?j-1:j],next=fiberProjection[j+1<count?j+1:j],
+                  dx=next.sx-prev.sx,dy=next.sy-prev.sy,
+                  size=b.r*p.sc*b.rm[j],t=j/(count-1),
+                  rad=Math.min(1.8,(order===2?.21:.18)+.36*size)*Math.min(1,(1-t)*3.6);
+              len=rad/(Math.sqrt(dx*dx+dy*dy)||1);
+              fiberNX[j]=-dy*len;fiberNY[j]=dx*len;
+              if(!j)x.moveTo(p.sx+fiberNX[j],p.sy+fiberNY[j]);
+              else x.lineTo(p.sx+fiberNX[j],p.sy+fiberNY[j]);
+            }
+            for(j=count-1;j>=0;j--){
+              p=fiberProjection[j];
+              x.lineTo(p.sx-fiberNX[j],p.sy-fiberNY[j]);
+            }
+            x.closePath();
+          }
+          x.fill();
+        }
+      }
+      function drawScene(){
+        orient();
         x.setTransform(dpr,0,0,dpr,0,0);
         x.clearRect(0,0,W,H);
         /* No canvas scaling any more: the zoom-out is the CAMERA dollying
@@ -7067,7 +7703,6 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
         x.lineCap="round"; x.lineJoin="round";
         var comp = COL.dark ? "lighter" : "source-over", cx=CX, cy=CY;
         x.globalCompositeOperation=comp; x.globalAlpha=1;
-        var g=growthFactor();               /* 0 = bare somas, 1 = full arbor */
         /* The two main cells STAY — they are the middle of the brain, and at
            the far end of the dolly they are the same size as every other
            neuron. Only the stray neurites go, because they alone would still
@@ -7075,33 +7710,32 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
         var fibA=1-Math.min(1,REV/0.5), netA=1;
         LIVEA=fibA;
         if(fibA>0.01) fibers.forEach(function(fb){
-          var part=grownPart(fb,g);
-          if(part) drawFiber(part.pts, part.rm, fb.r, fb.col, cx, cy);
+          drawFiber(fb.pts,fb.rm,fb.r,fb.col,cx,cy,fb);
         });
         LIVEA=netA;
         if(netA>0.01) nets.forEach(function(nn){
           var col=nn.blue?COL.BLU:COL.GRN;
+          drawTwigs(nn,col);
           nn.branches.forEach(function(b){
-            var part=grownPart(b,g);
-            if(part) drawFiber(part.pts, part.rm, b.r, col, nn.ax, nn.ay);
+            drawFiber(b.pts,b.rm,b.r,col,nn.ax,nn.ay,b);
           });
         });
         if(netA>0.01){
-          nets.forEach(function(nn){ drawSynapses(nn,g); });
+          nets.forEach(drawSynapses);
           x.globalAlpha=1;
           nets.forEach(drawSoma);           /* the cell bodies are there from the start */
         }
         x.globalCompositeOperation=comp;
         LIVEA=fibA;
         if(fibA>0.01) fibers.forEach(function(fb){
-          if(g>=fb.gA+(fb.gB-fb.gA)*0.55) drawPuncta(fb.puncta, cx, cy);
+          drawPuncta(fb.puncta,cx,cy);
         });
         LIVEA=netA;
         if(netA>0.01){
           nets.forEach(function(nn){
-            drawPuncta(nn.puncta, nn.ax, nn.ay, g*nn.maxD);
+            drawPuncta(nn.puncta,nn.ax,nn.ay);
           });
-          x.globalCompositeOperation="lighter";
+          x.globalCompositeOperation=comp;
           drawVesicles();
           if(pulses.length){
             for(var i=pulses.length-1;i>=0;i--){
@@ -7159,6 +7793,8 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
       })();
       var phX=0;
       function loop(){
+        // Keep the registered colour plate still, even on scroll restoration.
+        if(introRunning){raf=requestAnimationFrame(loop);return;}
         var frameStart=performanceProbe?perf():0;
         /* Held still while the intro plays, so the wave reveals a motionless
            cell. Both the spin and the tilt are scaled by the wake factor, so
@@ -7335,6 +7971,7 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
           }
         }
       }
+      if(introRunning)openingPlate=traceOpening;
       refresh(); resize(); t0=perf();
       if(reduce){ rotY=-0.5; rotX=0.22; drawScene(); }
       else { raf=requestAnimationFrame(loop); }
@@ -7588,230 +8225,664 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
   })();
 
   /* ============================ [10] INTRO SEQUENCE =======================
-     On load the page hides behind an opaque veil showing only a sketch of the
-     neurons and flat trace baselines. A glowing droplet falls to the middle of
-     the screen, and the wave it makes erases the veil outward, revealing the
-     living background and the page underneath.
-     Self-contained: draws on its own canvas, never touches the neuron or trace
-     renderers.                                                              */
+     Ink traces the opening projection. The wave reveals its colour and
+     its motion. The banner follows the last wave after a short pause. */
   (function(){
     var cv=document.getElementById("introVeil"), root=document.documentElement, done=false;
     var skipEvents=["wheel","pointerdown","touchstart","keydown"];
-    function finish(){
+    var heroTimer=0;
+    function presentHero(){
+      clearTimeout(heroTimer);
+      root.classList.remove("hero-hold");
+      skipEvents.forEach(function(type){ window.removeEventListener(type,skipIntro,true); });
+    }
+    function finish(afterWave){
       if(done)return;
       done=true;
-      skipEvents.forEach(function(type){ window.removeEventListener(type,skipIntro,true); });
-      root.classList.remove("hero-hold","intro-lock");
+      clearTimeout(releaseTimer);
+      window.removeEventListener("resize",resizeInk);
+      openingPlate=plate=ink=paths=stamp=crestMap=null;
+      // Give the colour scene a quiet beat of its own. Visitors can scroll,
+      // use the keyboard or skip this hold without waiting for the hero.
+      root.classList.remove("intro-lock");
+      if(afterWave===true)heroTimer=setTimeout(presentHero,HERO_DELAY);
+      else presentHero();
       if(introRunning){
         introRunning=false;
         wakeStart=nowMs();
-        try { localStorage.setItem("campanucci.intro.seen.v1","seen"); } catch(_){}
       }
       if(cv && cv.parentNode)cv.remove();
     }
     function skipIntro(e){
       if(e.type==="keydown"&&![" ","Enter","Escape","Tab","ArrowDown","PageDown","End"].includes(e.key)) return;
-      finish();
+      root.classList.add("intro-skipped");
+      if(done)presentHero();else finish();
     }
-    if(!cv||!introRunning){finish();return;}
+    if(!cv||!introRunning||!openingPlate){finish();return;}
     skipEvents.forEach(function(type){ window.addEventListener(type,skipIntro,{capture:true,passive:true}); });
-    setTimeout(finish,5000);
+    var releaseTimer=setTimeout(finish,5000);
     var x=cv.getContext("2d");
     if(!x){ finish(); return; }
 
-    var W=0,H=0,dpr=1,cells=[],CH=6,maxR=1,t0=0;
-    function cssv(v){ return getComputedStyle(root).getPropertyValue(v).trim(); }
-    var BG=cssv("--bg")||"#0b0f17", AC=cssv("--accent")||"#22c9b6", FG=cssv("--fg")||"#e8ecf1";
-    var R=function(a,b){ return a+Math.random()*(b-a); };
-
-    /* a loose sketch of the cells — outlines only, no glow, no fill */
-    function buildSketch(){
-      cells=[];
-      var count=W>1100?2:1, S=Math.min(W,H)*0.36, n,a,s;
-      for(n=0;n<count;n++){
-        var cx=count===1?W*0.5:(n===0?W*0.32:W*0.72),
-            cy=n%2===0?H*0.44:H*0.58, arms=[];
-        for(a=0;a<7;a++){
-          var ang=(a/7)*6.2832+R(-0.35,0.35), px=cx, py=cy, pts=[[cx,cy]];
-          for(s=0;s<6;s++){
-            ang+=R(-0.42,0.42);
-            var st=S*R(0.09,0.17);
-            px+=Math.cos(ang)*st; py+=Math.sin(ang)*st;
-            pts.push([px,py]);
-          }
-          arms.push(pts);
-        }
-        cells.push({x:cx,y:cy,r:S*0.10,arms:arms});
+    var W=0,H=0,dpr=1,maxR=1,t0=0,plate,ink,paths,stamp,crestMap,inkNoise;
+    var light=root.getAttribute("data-theme")==="light",TAU=Math.PI*2;
+    var pigment=light?"#142337":"#ede8d9",shade=light?"#304660":"#8296ae",
+        paper=light?"#f2ebd9":"#10151f",pool=light?"#111a2c":"#f4e8cc",
+        gold=light?"#966225":"#e7c185";
+    function rng(seed){return function(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+    function mix(a,b,t){return a+(b-a)*t;}
+    function unit(t){return Math.max(0,Math.min(1,t));}
+    function ease(t){t=unit(t);return t*t*(3-2*t);}
+    function disc(p,u,v,r){p.beginPath();p.arc(u,v,r,0,TAU);p.fill();}
+    function pad(w,h){
+      var c=document.createElement("canvas");c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c.getContext("2d");
+    }
+    function ramp(g,stops){
+      for(var i=0;i<stops.length;i+=2)g.addColorStop(stops[i],stops[i+1]);
+      return g;
+    }
+    function tint(hex,a){
+      var n=parseInt(hex.slice(1),16);return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+    }
+    function stain(p,u,v,rx,ry,col,a,angle){
+      p.save();p.translate(u,v);if(angle)p.rotate(angle);
+      p.scale(rx,ry);p.globalAlpha=a;
+      p.fillStyle=ramp(p.createRadialGradient(0,0,.01,0,0,1),[
+        0,col,.32,tint(col,.71),.68,tint(col,.21),1,tint(col,0)]);
+      p.fillRect(-1,-1,2,2);p.restore();
+    }
+    function paperGrain(){
+      var n=196,p=pad(n,n),data=p.createImageData(n,n),v=data.data,i;
+      for(i=0;i<v.length;i+=4){
+        var c=inkNoise()>.5?248:13;
+        v[i]=c;v[i+1]=c;v[i+2]=c;v[i+3]=inkNoise()*(light?17:11);
       }
+      p.putImageData(data,0,0);
+      for(i=0;i<150;i++){
+        var u=inkNoise()*n,q=inkNoise()*n;
+        p.strokeStyle=inkNoise()>.6?"#f9f0df":"#172038";
+        p.lineWidth=inkNoise()*.72+.12;p.globalAlpha=.025+inkNoise()*.07;
+        p.beginPath();p.moveTo(u,q);p.quadraticCurveTo(u+4,q-2,u+inkNoise()*14,q+inkNoise()*12-8);p.stroke();
+      }
+      return p.canvas;
+    }
+    function fibrePaper(){
+      var p=ink,n=inkNoise;
+      p.fillStyle=ramp(p.createLinearGradient(0,0,W*.73,H),[
+        0,light?"#e4dbc5":"#111f2b",.39,paper,.65,light?"#f8f1de":"#141922",1,light?"#e5ddc9":"#0b121b"]);
+      p.fillRect(0,0,W,H);
+      for(var i=0;i<70;i++){
+        var t=n(),j=n()>.5,u=n()*W,
+            v=(j?1-t*.25:t*.25)*H;
+        stain(p,u,v,(.075+n()*.32)*W,(.02+n()*.18)*H,i%4?shade:gold,(1-t)*n()*(light?.07:.063),-.22);
+      }
+      // Uneven capillary wash in the corners. The middle remains unmarked.
+      for(var k=0;k<2;k++){
+        var side=k?1:-1;
+        for(i=0;i<64;i++){
+          t=n();
+          var cx=(k?1-t*.25:t*.25)*W,cy=(k?1:0)*H-side*(n()*.13+t*.12)*H;
+          stain(p,cx,cy,(.028+n()*.25)*W,(.012+n()*.08)*H,shade,n()*.075*(1-t),-.47);
+        }
+      }
+      p.globalAlpha=1;p.fillStyle=p.createPattern(paperGrain(),"repeat");
+      p.fillRect(0,0,W,H);
+    }
+    function buildSketch(){
+      inkNoise=rng(17031);paths=[];
+      fibrePaper();
+      var cells=openingPlate();
+      cells.forEach(compose);
+      stamp=makeSeal();
+    }
+    function compose(cell){
+      var p=ink,n=inkNoise,cx=cell.x,cy=cell.y,r=cell.r,rotation=cell.angle,notes=[],i;
+      // Feed the brush the actual arbors. Downstream twigs start as the
+      // brush passes their junction and finish before the drop touches down.
+      function phase(t){return t<.63?t:.63+.355*(1-Math.exp(-4*(t-.63)));}
+      cell.strokes.forEach(function(b){
+        var pts=b.pts;
+        if(b.order===0){
+          var j=0;
+          while(j<pts.length-2&&Math.hypot(pts[j][0]-cx,pts[j][1]-cy)<.49*r)j++;
+          pts=pts.slice(j);
+        }
+        stroke(pts,b.width,phase(b.from),phase(b.to),b.order);
+      });
+      // Soft bleeding on the paper at the base of each brushstroke.
+      p.save();p.translate(cx,cy);
+      for(i=0;i<130;i++){
+        var an=n()*TAU,dist=(.42+n()*.65)*r,rad=r*(.10+n()*.54);
+        stain(p,Math.cos(an)*dist,Math.sin(an)*dist*.84,rad,rad*.81,i%3?shade:pigment,n()*.14,an);
+      }
+      var ring=cell.ring,prev=ring[ring.length-1],first=ring[0];
+      p.beginPath();p.moveTo((first[0]+prev[0])*.5,(first[1]+prev[1])*.5);
+      for(i=0;i<ring.length;i++){
+        var u=ring[i],v=ring[(i+1)%ring.length];
+        p.quadraticCurveTo(u[0],u[1],(u[0]+v[0])*.5,(u[1]+v[1])*.5);
+      }
+      p.closePath();
+      p.fillStyle=ramp(p.createRadialGradient(0,0,.12*r,0,0,1.24*r),[
+        0,tint(paper,.84),.25,tint(shade,.33),.46,tint(pigment,.85),.65,tint(pigment,.76),1,tint(pigment,.02)]);
+      p.fill();p.strokeStyle=tint(pigment,.16);p.lineWidth=r*.009;p.stroke();
+      for(i=0;i<620;i++){
+        an=n()*TAU;dist=(.39+Math.pow(n(),1.7)*.86)*r;
+        p.globalAlpha=n()*(dist>r?.35:.84);p.fillStyle=i%13?i%3?pigment:paper:gold;
+        disc(p,Math.cos(an)*dist,Math.sin(an)*dist*.91,.29+Math.pow(n(),3)*r*.041);
+      }
+      p.rotate(rotation);p.scale(cell.asp,1/cell.asp);p.translate(-.055*r,.024*r);
+      p.globalAlpha=.91;p.fillStyle=paper;p.beginPath();p.ellipse(0,0,r*.413,r*.38,-.38,0,TAU);p.fill();
+      for(i=0;i<12;i++){
+        p.beginPath();var fuzz=.95+n()*.105;p.ellipse(0,0,r*.413*fuzz,r*.38*fuzz,-.38,i*.51,i*.51+.43+n()*.97);
+        p.globalAlpha=.17+n()*.59;p.strokeStyle=i%3?pigment:gold;p.lineWidth=.6+n()*.029*r;p.stroke();
+      }
+      stain(p,-.13*r,.08*r,.41*r,.37*r,shade,.64,0);
+      stain(p,-.128*r,.11*r,.16*r,.14*r,pigment,.94,.04);
+      p.globalAlpha=.77;p.fillStyle=pigment;disc(p,-.128*r,.11*r,r*.063);
+      p.restore();
+      for(i=0;i<150;i++){
+        an=TAU*n();dist=r*(.82+Math.pow(n(),2)*1.44);
+        notes.push([cx+Math.cos(an)*dist,cy+Math.sin(an)*dist,n()*.046*r+.25]);
+      }
+      p.save();
+      for(i=0;i<notes.length;i++){
+        var dot=notes[i];p.fillStyle=i%8?pigment:gold;p.globalAlpha=n()*.57;
+        disc(p,dot[0],dot[1],dot[2]);
+      }
+      p.restore();
+    }
+    /* Campanucci Lab · an engraved CL with a single action potential in the L.
+       Outlined capitals keep the impression consistent while the page loads.
+       Use the same paths for the website and the standalone vector mark. */
+    function labSeal(shape){
+      shape("M63 33 Q273 36 487 30 L941 34 Q968 34 968 67 L965 493 969 940 Q968 969 937 969 L519 965 62 970 Q31 969 33 934 L35 564 31 64 Q32 33 63 33 Z",0);
+      shape("M81 72 L924 72 Q930 72 930 81 L930 920 Q930 928 921 928 L79 928 Q70 928 70 919 L70 80 Q70 72 81 72 Z M91 91 L91 909 910 909 910 91 Z",1);
+      // A hand cut C wraps around the left edge of the L.
+      shape("M671 138 L679 296 653 296 C632 214 576 165 477 165 C350 165 281 258 281 370 C281 490 351 576 476 576 C520 576 566 563 601 537 L625 561 C578 600 522 616 451 616 C287 616 178 518 178 379 C178 235 301 126 460 126 C540 126 589 151 620 159 Q637 165 649 138 Z",1);
+      shape("M399 246 L605 246 605 268 C552 271 544 276 544 317 L544 454 Q544 469 562 469 L623 469 672 331 Q677 319 685 332 L737 494 763 421 831 421 831 450 783 450 749 554 Q741 575 732 554 L677 401 644 508 399 508 399 485 C445 483 454 475 454 441 L454 314 Q454 270 399 268 Z",1);
+      // CAMPANUCCI · custom small capitals with flared serifs.
+      var letters={
+        C:[82,"M79 4 L81 35 74 35 C70 17 62 11 49 11 C29 11 22 30 22 56 C22 85 34 101 51 101 Q70 101 78 82 L84 86 Q75 113 47 113 C18 113 1 91 1 57 C1 23 21 0 48 0 C65 0 69 8 75 4 Z"],
+        A:[91,"M39 1 L55 1 87 101 94 104 94 111 54 111 54 104 65 101 57 77 26 77 19 101 30 104 30 111 -1 111 -1 104 7 101 Z M29 66 L54 66 41 24 Z"],
+        M:[115,"M3 2 L38 2 60 77 83 2 114 2 114 9 104 12 104 101 114 104 114 111 74 111 74 104 85 101 85 30 59 111 49 111 22 29 22 101 32 104 32 111 2 111 2 104 11 101 11 12 3 9 Z"],
+        P:[78,"M2 2 L40 2 C67 2 79 13 79 34 C79 58 65 68 39 68 L32 68 32 101 46 104 46 111 2 111 2 104 12 101 12 12 2 9 Z M32 12 L32 58 39 58 C54 58 59 49 59 35 C59 19 53 12 39 12 Z"],
+        N:[98,"M2 2 L31 2 74 78 74 12 63 9 63 2 96 2 96 9 86 12 86 111 70 111 24 31 24 101 35 104 35 111 2 111 2 104 12 101 12 12 2 9 Z"],
+        U:[94,"M1 2 L42 2 42 9 32 12 32 73 C32 93 39 101 51 101 C65 101 72 91 72 74 L72 12 61 9 61 2 94 2 94 9 84 12 84 74 C84 99 72 113 48 113 C23 113 11 100 11 75 L11 12 1 9 Z"],
+        I:[44,"M2 2 L42 2 42 9 32 12 32 101 42 104 42 111 2 111 2 104 12 101 12 12 2 9 Z"],
+        L:[77,"M2 2 L44 2 44 9 32 12 32 94 Q32 101 39 101 L48 101 Q65 101 69 78 L77 78 75 111 2 111 2 104 12 101 12 12 2 9 Z"],
+        B:[87,"M2 2 L43 2 Q80 2 80 29 Q80 48 60 53 Q85 58 85 80 Q85 111 43 111 L2 111 2 104 12 101 12 12 2 9 Z M32 12 L32 49 41 49 Q59 49 59 30 Q59 12 41 12 Z M32 59 L32 101 42 101 Q64 101 64 80 Q64 59 42 59 Z"]
+      };
+      function line(word,y,width,height,gap){
+        var i=0,total=(word.length-1)*gap,cursor=(1000-width)*.5;
+        for(;i<word.length;i++)total+=letters[word[i]][0];
+        for(i=0;i<word.length;i++){
+          var glyph=letters[word[i]];
+          shape(glyph[1],1,cursor,y,width/total,height/113);
+          cursor+=(glyph[0]+gap)*width/total;
+        }
+      }
+      line("CAMPANUCCI",650,752,101,9);
+      line("LAB",789,301,88,27);
+      shape("M127 824 L300 824 300 842 127 842 Z M700 824 L873 824 873 842 700 842 Z",1);
+    }
+    function makeSeal(){
+      // One cached impression per viewport. Never delay the drop for a webfont.
+      var size=Math.round(Math.min(104,Math.max(76,Math.min(W,H)*.103),Math.max(63,W*.18),W*.23,H*.24)),
+          mark=pad(size*3,size*3),n=rng(1938),col=light?"#ad3023":"#bd4133",ivory="#fff5de";
+      mark.scale(mark.canvas.width/1000,mark.canvas.height/1000);
+      mark.translate(500,500);mark.rotate(-.032);mark.translate(-500,-500);
+      labSeal(function(d,fg,tx,ty,sx,sy){
+        mark.save();if(sx){mark.translate(tx,ty);mark.scale(sx,sy);}
+        mark.fillStyle=fg?ivory:col;
+        mark.fill(new Path2D(d),"evenodd");mark.restore();
+      });
+      // Tiny pinholes collect near the cut edge, away from the inscription.
+      mark.globalCompositeOperation="destination-out";
+      for(var i=0;i<950;i++){
+        var a=n()*1000,b=n()*1000,edge=Math.min(a,b,1000-a,1000-b)<68;
+        mark.globalAlpha=n()*(edge?.75:.21);
+        disc(mark,a,b,(edge?9:4)*n()+1);
+      }
+      mark.size=size;
+      return mark;
+    }
+    /* Paint each bristle only once. A stroke is deposited on the paper up to
+       the current brush position and stays wet while later strokes arrive. */
+    function stroke(points,width,start,end,order){
+      var n=inkNoise,m=points.length,phase=n()*TAU,stream=[],load=.62+n()*.24,
+          minx=Infinity,maxx=-Infinity,miny=Infinity,maxy=-Infinity;
+      for(var i=0;i<m;i++){
+        var a=points[i],before=points[i?i-1:i],after=points[i+1<m?i+1:i],
+            vx=after[0]-before[0],vy=after[1]-before[1],d=Math.hypot(vx,vy)||1,f=i/(m-1),
+            w=Math.max(.13,a[2]*.5*(.91+.086*Math.cos(f*17+phase)+n()*.13)*Math.pow(1-f,order?.28:.45));
+        if(order&&i===0)w=0;
+        stream.push({x:a[0],y:a[1],u:-vy/d*w,v:vx/d*w,w:w,split:(n()-.5)*.38,s:n(),t:n()});
+        minx=Math.min(minx,a[0]);maxx=Math.max(maxx,a[0]);
+        miny=Math.min(miny,a[1]);maxy=Math.max(maxy,a[1]);
+      }
+      if(minx>W+60||maxx< -60||miny>H+60||maxy< -60)return;
+      paths.push({stream:stream,order:order,load:load,width:width,from:start,to:end,next:0});
+    }
+    function sweep(t){
+      var p=ink;p.lineCap="round";p.lineJoin="round";
+      for(var k=0;k<paths.length;k++){
+        var path=paths[k],line=path.stream,beg=path.next,last=line.length-1;
+        if(t<path.from||beg>=last)continue;
+        var stop=Math.ceil(unit((t-path.from)/Math.max(.001,path.to-path.from))*last);
+        if(stop<=beg)continue;
+        var i,a,j,u;
+        if(path.order>1||path.width<1.04){
+          p.strokeStyle=path.order>1?shade:pigment;
+          p.globalAlpha=path.load*(path.order===3?.83:1);
+          p.lineWidth=Math.max(.39,Math.min(1.1,path.width*.64))*(1-.62*beg/last);
+          p.beginPath();p.moveTo(line[beg].x,line[beg].y);
+          for(i=beg+1;i<=stop;i++)p.lineTo(line[i].x,line[i].y);
+          p.stroke();
+        }else{
+          // A continuous tapered ribbon and a few splayed brush hairs. A single
+          // edge is shared by adjacent sections, including slow-motion playback.
+          for(j=path.order?1:2;j>=1;j--){
+            var amt=j===2?1.76:1;
+            p.globalAlpha=j===2?.145:path.load;
+            p.fillStyle=j===2?shade:pigment;p.beginPath();
+            for(i=beg;i<=stop;i++){
+              a=line[i];u=amt+a.split;
+              p.lineTo(a.x+a.u*u,a.y+a.v*u);
+            }
+            for(i=stop;i>=beg;i--){
+              a=line[i];u=-amt+a.split;
+              p.lineTo(a.x+a.u*u,a.y+a.v*u);
+            }
+            p.closePath();p.fill();
+          }
+          for(j=-2;j<=2;j++){
+            p.globalAlpha=j===0?.17:.45;
+            p.strokeStyle=j===0?paper:j===2&&line[0].s<.25?gold:pigment;
+            p.lineWidth=Math.max(.38,Math.min(1.01,path.width*.059));
+            p.beginPath();
+            for(i=beg;i<=stop;i++){
+              a=line[i];u=j*.61+a.split*1.17;
+              p.lineTo(a.x+a.u*u,a.y+a.v*u);
+            }
+            p.stroke();
+          }
+        }
+        for(i=beg+1;i<=stop;i++){
+          a=line[i];
+          if(a.s>(path.order>1?.965:.62)){
+            p.fillStyle=a.t<.16?gold:pigment;p.globalAlpha=a.s*.66;
+            u=(a.t-.51)*(path.order>1?1:6);
+            disc(p,a.x+a.u*u,a.y+a.v*u,.32+a.w*(.11+a.t*.27));
+          }
+        }
+        path.next=stop;
+      }
+      p.globalAlpha=1;
     }
     function size(){
-      dpr=Math.min(2,window.devicePixelRatio||1);
-      /* measure the element itself, like the trace/neuron canvases do — the
-         CSS pins it to the viewport regardless of display scaling */
-      W=cv.clientWidth||window.innerWidth; H=cv.clientHeight||window.innerHeight;
-      cv.width=Math.max(1,W*dpr); cv.height=Math.max(1,H*dpr);
-      x.setTransform(dpr,0,0,dpr,0,0);
-      buildSketch();
-      /* The wave must run far enough that the SOFT EDGE of the erase clears the
-         corners, not just its outer rim — otherwise the corners are still part
-         opaque when the veil is removed and it reads as a pop. Corner distance
-         is hypot/2; add the erase trail (42) + gradient width (165) + margin. */
-      maxR=Math.hypot(W,H)*0.5+300;
+      dpr=Math.min(window.innerWidth<=700?1.5:2,window.devicePixelRatio||1);
+      W=cv.clientWidth||window.innerWidth;H=cv.clientHeight||window.innerHeight;
+      dpr=Math.min(dpr,Math.sqrt(4000000/Math.max(1,W*H)));
+      cv.width=Math.max(1,Math.round(W*dpr));cv.height=Math.max(1,Math.round(H*dpr));
+      x.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+      ink=pad(cv.width,cv.height);plate=ink.canvas;
+      ink.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+      maxR=Math.hypot(W,H)*.5+Math.min(154,Math.min(W,H)*.16);
+      buildSketch();buildCrest();
     }
-    function drawSketch(){
-      x.globalCompositeOperation="source-over"; x.globalAlpha=1;
-      x.fillStyle=BG; x.fillRect(0,0,W,H);
-      x.strokeStyle=AC; x.globalAlpha=0.22; x.lineWidth=1;
-      for(var c=0;c<CH;c++){                 /* flat traces — signals at rest */
-        var yy=H*(c+0.5)/CH;
-        x.beginPath(); x.moveTo(0,yy); x.lineTo(W,yy); x.stroke();
-      }
-      x.strokeStyle=FG; x.globalAlpha=0.26; x.lineWidth=1.1;
-      x.lineCap="round"; x.lineJoin="round";
-      cells.forEach(function(cell){
-        cell.arms.forEach(function(p){
-          x.beginPath();
-          for(var i=0;i<p.length;i++){ i?x.lineTo(p[i][0],p[i][1]):x.moveTo(p[i][0],p[i][1]); }
-          x.stroke();
-        });
-        x.beginPath(); x.arc(cell.x,cell.y,cell.r,0,6.2832); x.stroke();
-      });
+    function drawSketch(t){
+      var f=Math.min(1,(t+139)/(HOLD+FALL+106));
+      sweep(f);
+      x.globalAlpha=1;x.globalCompositeOperation="source-over";
+      x.drawImage(plate,0,0,W,H);
+      var size=stamp.size;
+      x.globalAlpha=.98*ease((f-.27)*3.7);
+      x.save();x.imageSmoothingQuality="high";
+      x.drawImage(stamp.canvas,Math.round(W-size-Math.max(14,W*.045)),Math.round(H-size-Math.max(12,H*.059)),size,size);
+      x.restore();
       x.globalAlpha=1;
     }
-    function glow(px,py,r,a,col){
-      if(r<=0) return;
-      var g=x.createRadialGradient(px,py,0,px,py,r);
-      g.addColorStop(0,col); g.addColorStop(0.35,col); g.addColorStop(1,"rgba(0,0,0,0)");
-      x.globalAlpha=a; x.fillStyle=g;
-      x.beginPath(); x.arc(px,py,r,0,6.2832); x.fill(); x.globalAlpha=1;
-    }
-
-    /* ---- a real droplet: teardrop silhouette, light entering the top,
-            a bright caustic where it focuses through the base, and a
-            specular highlight that sits on the surface ---- */
-    function teardrop(r,stretch){
-      /* the taper already lengthens the drop, and the caller also scales Y —
-         keep this modest or the droplet reads as a streak rather than water */
-      var tip=-r*(1.05+0.70*(stretch-1));
-      x.beginPath();
-      x.moveTo(0,tip);
-      x.bezierCurveTo( r*0.60, tip+r*0.90,  r*1.00, -r*0.12,  r*0.84, r*0.44);
-      x.bezierCurveTo( r*0.54, r*1.06,     -r*0.54,  r*1.06,  -r*0.84, r*0.44);
-      x.bezierCurveTo(-r*1.00,-r*0.12,     -r*0.60, tip+r*0.90, 0,     tip);
+    /* The meniscus contracts as the ink clears the brush. A curved reflection
+       and a concentrated lower caustic distinguish the drop from its shadow. */
+    function dropSize(){return Math.max(16,Math.min(32,Math.min(W,H)*.037));}
+    function falling(cx,cy,p,crush){
+      crush=crush||0;
+      var r=dropSize(),e=p*p,
+          y0=r*2.02,y=y0+(cy-y0)*e,stretch=1+.29*Math.sin(p*Math.PI)+.105*p,g;
+      var core=light?"#0a1220":"#020611",rim=light?"#394759":"#8eb0c9";
+      var tail=Math.max(0,y-r*1.05);
+      if(p<.5){
+        var u=1-ease(p*2.1);
+        x.globalAlpha=u;x.fillStyle=core;
+        x.beginPath();x.moveTo(cx-r*.66,-3);x.quadraticCurveTo(cx-r*.046,tail*.57,cx-r*.07,tail+5);
+        x.lineTo(cx+r*.06,tail+5);x.quadraticCurveTo(cx+r*.14,tail*.14,cx+r*.39,-3);x.closePath();x.fill();
+        x.globalAlpha=1;
+      }
+      for(var i=1;i<6;i++){
+        if(crush)break;
+        var py=y-r*(1.19+i*(.22+e*.64));
+        if(py<0)continue;
+        x.globalAlpha=unit(p*4)*(.88-i*.114);x.fillStyle=i===2?gold:light?pool:pigment;
+        disc(x,cx+Math.sin(i*11)*r*i*.08,py,r*(.135-.019*i));
+      }
+      x.globalAlpha=1;
+      var floor=ease(p),shadow=(.18+.82*floor)*(1-crush);
+      stain(x,cx,cy+r*.25,r*(2.4-floor*.65),r*(.39-.15*floor),shade,.44*shadow,0);
+      x.save();x.translate(cx,cy+r*.27);x.scale(1,.15);
+      x.lineWidth=1.6;x.strokeStyle=tint(gold,.52*shadow);
+      x.beginPath();x.arc(0,0,r*(2.18-.73*floor),.82,TAU+.46);x.stroke();x.restore();
+      // A foreshortened image on the surface approaches the falling meniscus.
+      var reflect=ease(1-(cy-y)/(r*6.5))*(1-crush);
+      if(reflect>.001){
+        x.save();x.translate(cx,cy+(cy-y)*.28);
+        stain(x,0,.29*r,1.02*r,.53*r,core,reflect*.42,0);
+        stain(x,0,.13*r,.51*r,.22*r,"#fbd697",reflect*.66,0);
+        x.beginPath();x.ellipse(0,.22*r,r*.79,r*.21,0,.45,2.16);x.strokeStyle=tint("#fff4dd",reflect*.8);x.lineWidth=.95;x.stroke();
+        x.restore();
+      }
+      x.save();x.translate(cx,y-r*.84*(1-crush));x.scale((1+crush*.39)/Math.sqrt(stretch),stretch*(1-.9*crush));x.globalAlpha=1-crush*crush;
+      stain(x,0,0,r*2.66,r*2.47,light?"#f6e9bf":"#cdab74",(light?.61:.23)*(1-crush),0);
+      var apex=-r*(1.43+.3*p-.92*ease((p-.76)/.24));
+      x.beginPath();x.moveTo(0,apex);
+      x.bezierCurveTo(r*(.12+.32*ease((p-.76)/.24)),Math.max(apex,-r*.98),r*.89,-r*.40,r*.84,r*.19);
+      x.bezierCurveTo(r*.79,r*1.14,-r*.72,r*1.21,-r*.84,r*.21);
+      x.bezierCurveTo(-r*.94,-r*.38,-r*(.22+.25*ease((p-.76)/.24)),Math.max(apex,-r*.92),0,apex);
       x.closePath();
-    }
-    function drawDroplet(px,py,r,stretch){
-      x.globalCompositeOperation="lighter";           /* wet halo it carries */
-      glow(px,py,r*3.4,0.26,AC);
-      x.globalCompositeOperation="source-over";
-      x.save();
-      x.translate(px,py);
-      x.scale(1/Math.sqrt(stretch),stretch);
-      teardrop(r,stretch);
-      var g=x.createRadialGradient(-r*0.34,-r*0.32,r*0.05, 0,r*0.12, r*1.55);
-      g.addColorStop(0.00,"rgba(238,255,253,0.98)");  /* light entering */
-      g.addColorStop(0.28,AC);
-      g.addColorStop(0.70,"rgba(16,116,112,0.96)");   /* dense body */
-      g.addColorStop(1.00,"rgba(7,48,54,0.92)");      /* shaded underside */
-      x.fillStyle=g; x.fill();
-      x.lineWidth=Math.max(0.7,r*0.13);               /* rim light */
-      x.strokeStyle="rgba(212,255,250,0.50)"; x.stroke();
-      x.globalCompositeOperation="lighter";
-      glow(0,r*0.46,r*0.60,0.55,"rgba(198,255,250,1)");   /* caustic at the base */
-      x.globalAlpha=0.95; x.fillStyle="rgba(255,255,255,0.95)";
-      x.beginPath(); x.ellipse(-r*0.32,-r*0.30,r*0.19,r*0.29,-0.5,0,6.2832); x.fill();
-      x.globalAlpha=1; x.globalCompositeOperation="source-over";
+      g=ramp(x.createRadialGradient(-r*.29,-r*.39,0,0,r*.04,r*1.16),[
+        0,"#8196a3",.13,"#3d566a",.34,"#16243a",.63,core,.77,"#34465b",.90,"#9c8a74",1,"#ddc89d"]);
+      x.fillStyle=g;x.fill();x.lineWidth=Math.max(.8,r*.044);x.strokeStyle=rim;x.stroke();
+      x.clip();
+      stain(x,r*.12,r*.72,r*.84,r*.28,"#ffbd5e",.88,-.15);
+      x.lineCap="round";x.strokeStyle="#ffeac4";x.lineWidth=r*.054;
+      x.beginPath();x.moveTo(-.64*r,.41*r);x.quadraticCurveTo(r*.04,1.18*r,.674*r,.4*r);x.stroke();
+      x.strokeStyle="#e4f5ff";x.lineWidth=r*.094;
+      x.beginPath();x.moveTo(-.58*r,-.11*r);x.quadraticCurveTo(-.54*r,-.35*r,-.255*r,-.62*r);x.stroke();
+      x.fillStyle="#ffffff";disc(x,-.54*r,.05*r,.043*r);
       x.restore();
     }
-
-    /* ---- a wave with body: water rises into a lit crest, with a darker
-            trough ahead of it so the surface reads as raised ---- */
-    function crest(cx,cy,rad,thick,amp){
-      if(rad<=2||amp<=0.01) return;
-      var inner=Math.max(0,rad-thick), outer=rad+thick*0.55;
-      if(outer<=inner) return;
-      var g=x.createRadialGradient(cx,cy,inner,cx,cy,outer);
-      g.addColorStop(0.00,"rgba(0,0,0,0)");
-      g.addColorStop(0.52,"rgba(34,201,182,"+(0.26*amp).toFixed(3)+")");
-      g.addColorStop(0.80,"rgba(228,255,252,"+(0.80*amp).toFixed(3)+")");
-      g.addColorStop(0.93,"rgba(34,201,182,"+(0.30*amp).toFixed(3)+")");
-      g.addColorStop(1.00,"rgba(0,0,0,0)");
-      x.fillStyle=g; x.beginPath(); x.arc(cx,cy,outer,0,6.2832); x.fill();
-    }
-
-    var HOLD=120, FALL=740, RIPPLE=1460;
-    function frame(now){
-      if(done) return;
-      var t=now-t0, cx=W*0.5, cy=H*0.5;
-      drawSketch();
-
-      if(t<HOLD+FALL){                                    /* the droplet falls */
-        var p=Math.max(0,(t-HOLD)/FALL), e=p*p, y=-46+(cy+46)*e, i;
-        x.globalCompositeOperation="lighter";
-        for(i=6;i>=1;i--){                                /* the wet trail behind it */
-          var ty=y-i*(11+e*30);
-          if(ty>-46) glow(cx,ty,5+i*1.1,0.05*(7-i),AC);
+    /* Draw the impact in drop radii. The rear half of the water sheet rises
+       first, then folds inward as the central cavity rebounds. */
+    function splash(ms){
+      if(ms<0||ms>980)return;
+      var r=dropSize(),shine="#fff8e9",honey="#f9c77e",glass=light?"#4c5c64":"#b2ccda",
+          shadow=light?"#332719":"#090f1e",deep="#0c1a28",cool="#d4e8ee";
+      x.save();x.scale(r,r);x.lineCap="round";x.lineJoin="round";
+      function stroke(col,alpha,w){
+        x.strokeStyle=tint(col,alpha);x.lineWidth=w;x.stroke();
+      }
+      function ellipse(a,b,w,h,col,alpha,weight){
+        x.beginPath();x.ellipse(a,b,w,h,0,0,TAU);
+        stroke(col,alpha,weight);
+      }
+      function bead(a,b,s,stretch,angle,fade){
+        if(fade<.015||s<=.002)return;
+        x.save();x.translate(a,b);x.rotate(angle);x.scale(s,s*stretch);x.globalAlpha=fade;
+        x.fillStyle=ramp(x.createRadialGradient(-.34,-.5,0,.02,.01,1.02),[
+          0,shine,.14,cool,.27,glass,.52,"#1b3549",.77,deep,.88,"#997858",1,shine]);
+        disc(x,0,0,1);
+        x.fillStyle=shine;disc(x,-.42,-.46,.157);
+        x.beginPath();x.arc(0,0,.81,.27,2.15);stroke(honey,.96,.16);
+        x.restore();
+      }
+      function echo(a,b,t,scale){
+        if(t<=0||t>=1)return;
+        var d=(.12+1.45*t)*scale,q=(1-t)*(1-t);
+        ellipse(a,b,d,d*.28,shadow,.59*q,.039);
+        ellipse(a,b-.034,d*.95,d*.27,shine,.96*q,.035);
+        if(t>.2)ellipse(a,b,d*.66,d*.18,glass,.66*q,.027);
+      }
+      var swell=ease(ms/143)*(1-ease((ms-160)/226)),wide=.69+1.69*ease(ms/333),
+          wall=1.19*swell,arc=wide*.27,life=1-ease((ms-183)/240);
+      function crown(back){
+        if(!life||!swell)return;
+        var dir=back?-1:1,start=back?13:0,len=back?10:9;
+        var lip=[],i; // Read the curved profile from the same launch points throughout contact.
+        for(i=0;i<=64;i++){
+          var a=i/64*Math.PI,edge=Math.sin(a),step=(i/64)*len,
+              frac=step-Math.floor(step),ridge=Math.pow(.5+.5*Math.cos(frac*TAU),2.55),
+              tip=.41+.28*Math.cos(Math.round(step)*7.4+start),t=wall*(.36+.14*Math.sin(a*4+start)+ridge*tip);
+          lip.push([-(wide+t*.41)*Math.cos(a),dir*arc*edge-t*(back?1.22:.87)]);
         }
-        x.globalCompositeOperation="source-over";
-        drawDroplet(cx,y,16,1+e*0.75);
-        requestAnimationFrame(frame); return;
+        function rim(){
+          x.moveTo(lip[0][0],lip[0][1]);
+          for(var j=1;j<64;j++){
+            var f=lip[j],g=lip[j+1];x.quadraticCurveTo(f[0],f[1],(f[0]+g[0])*.5,(f[1]+g[1])*.5);
+          }
+          x.lineTo(lip[64][0],lip[64][1]);
+        }
+        x.save();x.globalAlpha=life*(back?.85:.94);
+        x.beginPath();rim();
+        x.quadraticCurveTo(wide+.15,0,wide*.76,.08);
+        x.bezierCurveTo(wide*.48,dir*arc*1.25,-wide*.56,dir*arc*1.19,-wide*.76,.08);
+        x.quadraticCurveTo(-wide-.18,0,lip[0][0],lip[0][1]);x.closePath();
+        x.fillStyle=ramp(x.createLinearGradient(-wide,0,wide,0),[
+          0,tint(glass,.88),.08,tint(deep,.83),.14,tint(cool,.72),.19,tint(deep,.9),
+          .39,tint(glass,.76),.49,tint(shine,.64),.58,tint(glass,.82),.67,tint(deep,.87),
+          .81,tint(honey,.68),.88,tint(deep,.85),.96,tint(cool,.94),1,tint(shine,.78)]);
+        x.fill();stroke(shadow,.52,.038);
+        x.save();x.clip();
+        x.fillStyle=ramp(x.createLinearGradient(0,-wall*1.35,0,arc+.2),[
+          0,tint(shine,.48),.34,tint(glass,.07),.53,tint(deep,.54),.8,tint(shine,.13),1,tint(shine,.52)]);
+        x.fillRect(-wide-2,-wall*2.2-1,wide*2+4,wall*2.2+2);
+        for(i=1;i<len;i++){
+          var peak=lip[Math.round(64*i/len)],bx=peak[0],by=peak[1];
+          x.beginPath();x.moveTo(bx,by);x.quadraticCurveTo(bx*.8,by+.43,bx*.63,dir*arc*.79);
+          stroke(i%3?shine:honey,.83,.036);
+        }
+        x.restore();x.beginPath();rim();stroke(deep,.36,.071);stroke(shine,.78,.034);x.restore();
       }
-
-      /* impact — the wave spreads and peels the veil open behind its crest.
-         The cells start growing from this moment, so the arbor is already
-         extending inside the area the wave has uncovered. */
-      if(!growStart){growStart=nowMs();root.classList.remove("hero-hold");}
-      var rp=Math.min(1,(t-HOLD-FALL)/RIPPLE),
-          rad=(1-Math.pow(1-rp,2.4))*maxR,
-          fade=Math.max(0,1-rp*0.85);
-
-      /* trough: the veil dips ahead of the crest, so it looks like a surface
-         being lifted rather than a circle being cut out */
-      if(rad>4){
-        var tg=x.createRadialGradient(cx,cy,Math.max(0,rad-10),cx,cy,rad+95);
-        tg.addColorStop(0,"rgba(0,0,0,0.34)"); tg.addColorStop(1,"rgba(0,0,0,0)");
-        x.fillStyle=tg; x.beginPath(); x.arc(cx,cy,rad+95,0,6.2832); x.fill();
+      if(life){
+        stain(x,0,.11,wide*1.66,arc*2.3,deep,.78*life,0);
+        ellipse(0,.02,wide*1.08,arc,shine,.67*life,.059);
+        crown(true);
+        var hole=.4+1.06*ease(ms/126);
+        stain(x,0,-.05,hole,hole*.26,deep,life,0);
       }
-
-      /* open the veil, trailing behind the crest so the water appears to be
-         lifting the surface away rather than a hole appearing */
-      x.globalCompositeOperation="destination-out";
-      var open=Math.max(1,rad-42);
-      var g=x.createRadialGradient(cx,cy,Math.max(0,open-165),cx,cy,open);
-      g.addColorStop(0,"rgba(0,0,0,1)"); g.addColorStop(1,"rgba(0,0,0,0)");
-      x.fillStyle=g; x.beginPath(); x.arc(cx,cy,open,0,6.2832); x.fill();
-
-      /* crests — a broad leading wave with the ripples chasing it */
-      x.globalCompositeOperation="lighter";
-      crest(cx,cy,rad,        118, fade);
-      crest(cx,cy,rad-152,     84, fade*0.44);
-      crest(cx,cy,rad-292,     64, fade*0.24);
-      crest(cx,cy,rad-418,     50, fade*0.13);
-      if(rp<0.18){                                        /* splash at the moment of impact */
-        var s=1-rp/0.18;
-        glow(cx,cy,120*s,0.55*s,AC);
-        glow(cx,cy,44*s,0.75*s,"rgba(255,255,255,0.95)");
+      var jet=(ms-148)/444;
+      if(jet>0&&jet<1){
+        var q=ease(jet/.365)*(1-ease((jet-.372)/.61)),cap=-1.38*q,
+            width=.34-.193*ease(jet/.39)+.14*ease((jet-.39)/.44),
+            base=1.13+jet*.47,neck=.41-.24*q,
+            tip=width*(1-.39*ease((jet-.23)/.12)),wet=ease(jet*6)*(1-ease((jet-.63)/.33));
+        x.save();x.globalAlpha=wet;
+        // Roll the broad foot of the jet back into the surface. The taper
+        // thins briefly where the returning bead pinches off.
+        stain(x,0,0,base*1.64,.44,deep,wet*.62,0);
+        ellipse(0,0,base*.93,.165,glass,.61,.029);
+        x.beginPath();x.moveTo(-base,.02);
+        x.bezierCurveTo(-.78,-.045,-neck*1.45,cap*.17,-neck,cap*.48);
+        x.bezierCurveTo(-neck*.72,cap*.69,-tip*1.35,cap*.85,-tip,cap);
+        x.bezierCurveTo(-tip*.61,cap-tip*1.11,tip*.91,cap-tip*1.02,tip,cap);
+        x.bezierCurveTo(tip*1.26,cap*.85,neck*.86,cap*.69,neck,cap*.5);
+        x.bezierCurveTo(neck*1.45,cap*.13,.72,-.065,base,.02);
+        x.bezierCurveTo(.73,.19,-.72,.22,-base,.02);x.closePath();
+        x.fillStyle=ramp(x.createLinearGradient(0,cap-.17,0,.15),[0,tint(cool,.93),.17,tint(glass,.84),.31,tint(deep,.88),.54,tint(glass,.56),.8,tint(deep,.73),.94,tint(glass,.31),1,tint(cool,.06)]);
+        x.fill();stroke(light?deep:cool,.48,.029);
+        x.save();x.clip();
+        x.beginPath();x.moveTo(-.97,.03);x.bezierCurveTo(-.19,-.014,-.166,cap*.46,-tip*.69,cap);
+        stroke(deep,.65,.17);stroke(cool,.77,.065);stroke(shine,.94,.027);
+        x.beginPath();x.moveTo(.88,.045);x.bezierCurveTo(.35,0,tip*.61,cap*.56,tip*.52,cap*.83);
+        stroke(honey,.64,.072);stroke(shine,.69,.023);
+        x.restore();
+        x.beginPath();x.ellipse(.02,0,base*.78,.123,0,.65,3.17);stroke(shine,.77,.044);
+        x.restore();
+        echo(0,0,jet*.83,2.45);
       }
-      x.globalCompositeOperation="source-over"; x.globalAlpha=1;
-
-      /* only once the whole screen is uncovered does the page come alive.
-         Wipe the canvas outright on the last frame so no faint remnant can
-         vanish abruptly when the element is removed. */
-      if(rp>=1){
-        x.globalCompositeOperation="source-over"; x.globalAlpha=1;
-        x.clearRect(0,0,W,H);
-        finish(); return;
+      var rebound=(ms-302)/444;
+      if(rebound>=0&&rebound<1){
+        var a=1.45*(1-rebound)+1.76*4*rebound*(1-rebound);
+        bead(.05*rebound,-a,.248*(.57+.43*ease(rebound*7)),1.04+.43*Math.pow(2*rebound-1,2),0,1-ease((rebound-.9)*10));
+      }
+      echo(.05,0,(ms-740)/240,1.7);
+      if(life)crown(false);
+      // Each ejected bead has its own flight time, apogee and landing ring.
+      for(var i=0;i<16;i++){
+        var f=(i*.618034+.3)%1,theta=i*TAU/16+.31,cs=Math.cos(theta),sn=Math.sin(theta),
+            time=ms-(61+53*f),dur=325+f*224,travel=time/dur;
+        if(time<0)continue;
+        var rad=1.54+(1.47+f*3.58)*unit(travel),vx=cs*rad,
+            floor=sn*rad*.31,high=1.2+f*2.32+Math.sin(19*i)*.46;
+        if(travel<1){
+          var lower=1-ease((travel-.87)/.13);
+          var vy=floor-.61*(1-travel)-high*4*travel*(1-travel);
+          bead(vx,vy,(.038+.084*f)*lower,1+Math.abs(.5-travel)*.86,
+               cs*(1-2*travel)*.68,ease(travel*9));
+        }else if(i%2===0)echo(vx,floor,(time-dur)/246,.61+f*.17);
+      }
+      x.restore();
+    }
+    /* Water moves faster than pigment. Each crest follows a slightly disturbed
+       surface. Keep the wavelengths fixed to the liquid as the wave travels. */
+    function buildCrest(){
+      var n=rng(1767),samples=W<750?192:320;
+      crestMap=[];
+      for(var i=0;i<samples;i++){
+        var a=i/samples*TAU,u=Math.cos(a),v=Math.sin(a);
+        crestMap.push({u:u,v:v,h:1.62*Math.sin(a*7+.34)+1.03*Math.sin(a*13+2.31)+
+          .77*Math.sin(a*23+.34)+.37*Math.cos(a*47)+n()*.24,
+          roll:Math.cos(5*a)+.38*Math.cos(17*a+.42),cross:Math.sin(5*a)+.38*Math.sin(17*a+.42),
+          run:Math.pow(n(),4),bead:n(),salt:n(),pull:n()});
+      }
+    }
+    function edge(r,k,offset,feather){
+      var m=crestMap.length;
+      x.beginPath();
+      for(var i=0;i<m;i++){
+        var a=crestMap[i],d=r+offset+k*(a.depth+feather*a.run);
+        x.lineTo(a.u*d,a.v*d);
+      }
+      x.closePath();
+    }
+    // Bend only the visible paper at each advancing crest. The source remains
+    // still and the radius is continuous even if a browser skips a frame.
+    function lens(cx,cy,r,aspect,jitter,band,f,amp){
+      if(f<.01||r<12||r>maxR+band)return;
+      var width=Math.min(r*.24,band),w=W*.5,h=H*.5,
+          scale=Math.min(.16,band*.176/r)*amp;
+      x.save();
+      // Two neighbours focus and diverge the original strokes in opposite directions.
+      for(var i=0;i<2;i++){
+        var s=1+(i?-.87:1)*scale,rad=r+width*(i?-.04:.11),lip=width*(i?.39:.48);
+        x.save();
+        edge(rad,jitter,lip,.07);
+        var inner=Math.max(1,rad-lip);x.moveTo(inner,0);x.arc(0,0,inner,TAU,0,true);
+        x.clip("evenodd");
+        x.scale(1,1/aspect);
+        x.globalAlpha=f*(i?.65:.85);
+        x.drawImage(plate,-w*s,-h*s,w*2*s,h*2*s);
+        x.restore();
+      }
+      x.restore();
+    }
+    // Narrow reflected bands, a translucent trough, then a caustic that
+    // follows the quieter water behind the ridge.
+    function caustic(r,w,k,a,glint){
+      if(r<3||a<.009||r>maxR+w*1.4)return;
+      w=Math.min(r*.59,w);
+      var cool=light?"#b5c8c5":"#9abbd0",steel=light?"#303e48":"#051326",
+          high=light?"#fffefa":"#ffefd2",golden=light?"#916128":"#efbf7e";
+      x.globalAlpha=a;
+      var g=ramp(x.createRadialGradient(0,0,r-w,0,0,r+w),[
+        0,tint(cool,0),.16,tint(cool,.09),.30,tint(steel,.16),
+        .388,tint(steel,.03),.451,tint(high,.45),.492,tint(high,.82),
+        .544,tint(steel,.49),.60,tint(cool,.32),.71,tint(steel,.13),1,tint(steel,0)]);
+      x.beginPath();x.arc(0,0,r+w,0,TAU);if(r>w)x.arc(0,0,r-w,TAU,0,true);x.fillStyle=g;x.fill();
+      var l=ramp(x.createLinearGradient(-r,-r*.42,r,r*.42),[
+        0,tint(golden,.15),.09,high,.22,tint(cool,.86),.32,tint(high,.08),.5,tint(golden,.57),
+        .65,tint(cool,.23),.84,high,1,tint(cool,.44)]);
+      edge(r,k,1.1,.03);x.lineWidth=Math.max(.66,w*.049);x.strokeStyle=tint(steel,.48);x.stroke();
+      edge(r,k,-.57,.02);x.lineWidth=Math.max(.82,w*.07);x.strokeStyle=l;x.stroke();
+      if(glint){
+        x.globalAlpha=a*.26;x.lineWidth=Math.max(1.1,w*.22);x.stroke();
+        edge(r,k*.96,-w*.29,.03);x.lineWidth=.88;x.globalAlpha=a*.85;x.strokeStyle=l;x.stroke();
+      }
+    }
+    function impact(cx,cy,r,rp,ms){
+      var d=dropSize(),amp=1-ease((rp-.54)/.45),lift=ease(r/(d*2.4)),
+          aspect=.295+.705*ease(ms/920),band=d*(1.35+.43*rp)*lift,
+          jitter=(.72+d*.056)*lift*(1-rp*.74),lead=r+band*(1.42+rp*.94),
+          rise=ease(ms/91),power=amp*rise;
+      var sin=Math.sin(rp*11),cos=Math.cos(rp*11);
+      for(var j=0;j<crestMap.length;j++){
+        var v=crestMap[j];v.depth=v.h*.86+v.roll*sin+v.cross*cos;
+      }
+      x.save();x.translate(cx,cy);x.scale(1,aspect);
+      // A clear shock front passes over the ink before the colour arrives.
+      lens(cx,cy,lead,aspect,jitter*.68,band*.96,power,1-rp*.38);
+      caustic(lead+band*.59,band*.41,jitter*.37,power*.36,false);
+      caustic(lead,band*.8,jitter*.67,power*.96,true);
+      caustic(lead-band*.59,band*.36,jitter*.52,power*.43,false);
+      if(r>0){
+        var inkBlue=light?"#132439":"#041226",inkBlue2=light?"#324451":"#354c63";
+        // Negative space in the middle exposes the page. Only the wetted rim
+        // recolours, leaving the original microscopy and text untouched.
+        x.globalAlpha=1;
+        edge(r,jitter,0,.74);
+        x.save();x.clip();x.clearRect(-cx,-cy/aspect,W,H/aspect);x.restore();
+        x.globalAlpha=.19*power;x.strokeStyle=inkBlue2;x.lineWidth=band*.65+.05;x.stroke();
+        x.globalAlpha=.12*power;x.lineWidth=band*1.02+.05;x.stroke();
+        var w=Math.min(r,band*1.48),g;
+        if(w>.15){
+          g=ramp(x.createRadialGradient(0,0,r-w,0,0,r+w*.82),[
+            0,tint(inkBlue,0),.18,tint(inkBlue2,.08),.31,tint(inkBlue2,.21),
+            .423,tint(inkBlue,.6),.5,tint(inkBlue,.96),.562,tint(inkBlue,.88),
+            .66,tint(inkBlue2,.41),.74,tint(inkBlue2,.12),1,tint(inkBlue2,0)]);
+          x.globalAlpha=(.65+.35*rise)*(1-ease((rp-.64)/.34));
+          x.fillStyle=g;x.beginPath();x.arc(0,0,r+w*.82,0,TAU);if(r>w)x.arc(0,0,r-w,TAU,0,true);x.fill();
+          // The meniscus carries a fine warm rim and a broken mineral reflection.
+          edge(r,jitter,.03*band,.74);x.strokeStyle=inkBlue;x.lineWidth=band*.17;x.stroke();
+          edge(r,jitter,-.076*band,.45);
+          x.strokeStyle=ramp(x.createLinearGradient(-r,-.6*r,r,.6*r),[
+            0,"#8dbcbf",.16,"#fff5dd",.32,"#ab9976",.43,"#9cbdca",.65,"#f3ca88",.81,"#fff8df",1,"#adc2c9"]);
+          x.lineWidth=Math.max(.94,d*.056);x.stroke();
+          x.globalAlpha=power*.32;x.lineWidth=band*.12;x.stroke();
+          edge(r,jitter,.25*band,1.39);x.lineWidth=.92;x.strokeStyle=inkBlue;x.stroke();
+          x.globalAlpha=power*.55;x.fillStyle=light?"#3d3531":"#efce9e";
+          x.beginPath();
+          for(var i=0;i<crestMap.length;i++){
+            v=crestMap[i];if(v.bead<.81)continue;
+            var dist=r+jitter*v.depth+band*(.16+.58*v.run+.33*v.pull),
+                size=(.34+v.salt*v.salt*d*.061)*lift;
+            x.moveTo(v.u*dist+size,v.v*dist);x.arc(v.u*dist,v.v*dist,size,0,TAU);
+          }
+          x.fill();
+        }
+      }
+      // The rear wavelets travel more slowly. Their separation grows with time.
+      caustic(r-band*(.63+rp*.85),band*.61,jitter*.77,power*.74,true);
+      caustic(r-band*(1.23+rp*1.49),band*.52,jitter*.58,power*.46,false);
+      caustic(r-band*(1.9+rp*2.42),band*.43,jitter*.35,power*.27,false);
+      x.restore();
+      x.save();x.translate(cx,cy);splash(ms);x.restore();
+    }
+    var HOLD=120, FALL=740, RIPPLE=2180, HERO_DELAY=520;
+    function frame(now){
+      if(done)return;
+      var t=now-t0,cx=W*.5,cy=H*.5;
+      var ms=t-HOLD-FALL;
+      if(ms>=RIPPLE){finish(true);return;}
+      drawSketch(t);
+      if(ms<0){
+        falling(cx,cy,unit((t-HOLD)/FALL));
+      }else{
+        // The colour plate is still registered to the brush until the last crest passes.
+        // Nearly constant phase speed. High curvature at contact softens as the
+        // wave spreads and the circumference grows.
+        var rp=ms/RIPPLE,rad=maxR*rp*(1.24-.24*rp);
+        impact(cx,cy,rad,rp,ms);
+        if(ms<78)falling(cx,cy,1,ease(ms/78));
       }
       requestAnimationFrame(frame);
     }
 
-    size(); drawSketch();
+    size(); drawSketch(0); falling(W*.5,H*.5,0);
     /* The CSS background only exists to cover the page before this script runs.
        It sits BEHIND the canvas bitmap, so if it stayed, erasing the bitmap
        would expose that flat colour instead of the frozen background. Now that
        the canvas itself is painted opaque, drop it. */
     cv.style.background="transparent";
-    window.addEventListener("resize",function(){ if(!done) size(); });
+    function resizeInk(){ if(!done)size(); }
+    window.addEventListener("resize",resizeInk);
     t0=(window.performance&&performance.now)?performance.now():Date.now();
     requestAnimationFrame(frame);
   })();
@@ -9182,7 +10253,9 @@ function createCFDetailMotion(options){
     flights.forEach(function(f){f.photo.style.animationName='cfj-photo-'+f.id;});return result;
   }
   function photoFrame(p,box,pose,opacity,radius){
-    return (p*100).toFixed(3)+'%{left:'+box.left.toFixed(2)+'px;top:'+box.top.toFixed(2)+'px;width:'+box.width.toFixed(2)+'px;height:'+box.height.toFixed(2)+'px;transform:'+pose+';opacity:'+opacity+';border-radius:'+(radius||box.radius)+'}';
+    var top=box.top.toFixed(2)+'px';
+    if(p===0||p===.03)top='calc('+top+' + var(--enter-below,0%) * '+(p===0?1:.68)+')';
+    return (p*100).toFixed(3)+'%{left:'+box.left.toFixed(2)+'px;top:'+top+';width:'+box.width.toFixed(2)+'px;height:'+box.height.toFixed(2)+'px;transform:'+pose+';opacity:'+opacity+';border-radius:'+(radius||box.radius)+'}';
   }
   function flightFrames(box,target){
     if(!box.width||!box.height||!target.width||!target.height)return '';
