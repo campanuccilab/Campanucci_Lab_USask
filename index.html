@@ -12,17 +12,15 @@
      can never serve. Committing a favicon.ico here would change nothing. A
      data: URI is subpath-agnostic, keeps the no-external-dependency rule
      (AI-README §2) and the offline double-click property, and adds no file.
-     The mark is an action potential — resting baseline, upstroke, repolarisation
-     through baseline to an undershoot, recovery — in --accent on --bg. Those
-     are the only two palette values identical in BOTH themes, so one tile
-     reads correctly against light and dark browser chrome.
+     The small CL monogram preserves the pulse in the ink seal. The tab
+     version uses thicker outlines and omits the inset border at 16 pixels.
      ⚠️ Every '#' is percent-encoded as %23. A raw # ends the URI at the
      fragment and the tab silently goes blank again.
      ⚠️ The xmlns is an XML NAMESPACE IDENTIFIER, not a fetched resource —
      nothing ever requests it. It will appear in §2's "list every off-machine
      URL" audit; it is not a third remote host. Test-Published.ps1's
      plain-http check already excludes it by name. -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%23101114'/%3E%3Cpath%20d='M3%2020H10.5L13%204L16%2026L18.5%2020H29'%20fill='none'%20stroke='%23cbb998'%20stroke-width='3.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201000%201000%22%3E%3Crect%20width%3D%221000%22%20height%3D%221000%22%20rx%3D%22126%22%20fill%3D%22%23ad3023%22%2F%3E%3Cg%20transform%3D%22translate(-122%2047)%20scale(1.255)%22%20fill%3D%22%23fff5de%22%20stroke%3D%22%23fff5de%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%2221%22%3E%3Cpath%20d%3D%22M671%20138%20L679%20296%20653%20296%20C632%20214%20576%20165%20477%20165%20C350%20165%20281%20258%20281%20370%20C281%20490%20351%20576%20476%20576%20C520%20576%20566%20563%20601%20537%20L625%20561%20C578%20600%20522%20616%20451%20616%20C287%20616%20178%20518%20178%20379%20C178%20235%20301%20126%20460%20126%20C540%20126%20589%20151%20620%20159%20Q637%20165%20649%20138%20Z%22%2F%3E%3Cpath%20d%3D%22M399%20246%20L605%20246%20605%20268%20C552%20271%20544%20276%20544%20317%20L544%20454%20Q544%20469%20562%20469%20L623%20469%20672%20331%20Q677%20319%20685%20332%20L737%20494%20763%20421%20831%20421%20831%20450%20783%20450%20749%20554%20Q741%20575%20732%20554%20L677%20401%20644%20508%20399%20508%20399%20485%20C445%20483%20454%20475%20454%20441%20L454%20314%20Q454%20270%20399%20268%20Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style>*{margin:0}body{margin:0}
 /* Narrow grids can shrink below a long heading's intrinsic word width. */
 @media(max-width:640px){
@@ -1944,6 +1942,7 @@ header.nav.scrolled{top:8px}
 header.nav.scrolled .nav-in{height:64px}
 header.nav .brand{gap:14px}
 header.nav .brand .mark{width:40px;height:40px}
+:root[data-theme="dark"] header.nav .mark>rect:first-child{fill:#bd4133}
 header.nav .brand-type small{font-size:9px;letter-spacing:.12em}
 header.nav .nav-links{gap:4px;isolation:isolate}
 header.nav .nav-links a{z-index:1;padding:11px 12px;min-height:44px;display:flex;align-items:center;justify-content:center;white-space:nowrap;border-radius:8px}
@@ -2862,9 +2861,6 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
 :root[data-theme="light"] header.nav.scrolled{box-shadow:0 10px 30px -9px rgba(72,48,23,.18)}
 :root[data-theme="light"] header.nav .nav-links.open{box-shadow:var(--day-shadow)}
 :root[data-theme="light"] header.nav .nav-tracker{background:#e9ddc987;border-color:#ae8a544d}
-:root[data-theme="light"] header.nav .brand .mark{color:var(--accent-ink)}
-:root[data-theme="light"] header.nav .brand .mark path{stroke:currentColor}
-:root[data-theme="light"] header.nav .brand .mark rect{fill:var(--panel-soft);fill-opacity:1;stroke:var(--day-line);stroke-opacity:.8}
 :root[data-theme="light"] :is(.btn-primary,.nav-cta){box-shadow:0 1px 0 #fff6 inset}
 :root[data-theme="light"] :is(.btn-ghost,.menu-btn,.role-card .badge){background:var(--day-wash);border-color:var(--hair)}
 :root[data-theme="light"] .btn-ghost:hover{border-color:var(--accent-ink);background:var(--panel)}
@@ -3115,10 +3111,7 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
 <header class="nav">
   <div class="nav-in">
     <a class="brand" href="#top">
-      <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <rect x="1" y="1" width="30" height="30" rx="9" fill="var(--accent)" fill-opacity="0.12" stroke="var(--accent)" stroke-opacity="0.25"/>
-        <path d="M4 17H9L12 8L16 24L19 12L21 17H28" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-      </svg>
+      <svg class="mark" aria-hidden="true" focusable="false" viewBox="0 0 1000 1000"><rect width="1000" height="1000" rx="126" fill="#ad3023"/><rect x="62" y="62" width="876" height="876" rx="82" fill="none" stroke="#fff5de" stroke-width="23" stroke-opacity=".86"/><g transform="translate(-43 97) scale(1.095)" fill="#fff5de" stroke="#fff5de" stroke-linejoin="round" stroke-width="6"><path d="M671 138 L679 296 653 296 C632 214 576 165 477 165 C350 165 281 258 281 370 C281 490 351 576 476 576 C520 576 566 563 601 537 L625 561 C578 600 522 616 451 616 C287 616 178 518 178 379 C178 235 301 126 460 126 C540 126 589 151 620 159 Q637 165 649 138 Z"/><path d="M399 246 L605 246 605 268 C552 271 544 276 544 317 L544 454 Q544 469 562 469 L623 469 672 331 Q677 319 685 332 L737 494 763 421 831 421 831 450 783 450 749 554 Q741 575 732 554 L677 401 644 508 399 508 399 485 C445 483 454 475 454 441 L454 314 Q454 270 399 268 Z"/></g></svg>
       <span class="brand-type"><span data-c="labName">Campanucci Lab</span><small>University of Saskatchewan</small></span>
     </a>
     <nav class="nav-links" id="navlinks">
