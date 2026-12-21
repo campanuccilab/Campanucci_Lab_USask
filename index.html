@@ -1416,6 +1416,8 @@
      otherwise be permanent — the head timer still clears intro-lock, so this
      rule still makes it click-transparent. */
   html:not(.intro-lock) #introVeil{pointer-events:none}
+  .intro-water{position:fixed;inset:0;width:100%;height:100%;z-index:299;pointer-events:none}
+  html:not(.intro-lock) .intro-water{display:none}
   html.intro-lock, html.intro-lock body{overflow:hidden}
   html.intro-lock{scroll-snap-type:none}
   /* Show the colour scene on its own before the banner fades in. Keep the
@@ -8234,7 +8236,8 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
       done=true;
       clearTimeout(releaseTimer);
       window.removeEventListener("resize",resizeInk);
-      openingPlate=plate=ink=paths=stamp=crestMap=null;
+      if(water)water.dispose();
+      water=openingPlate=plate=ink=paths=stamp=crestMap=null;
       // Give the colour scene a quiet beat of its own. Visitors can scroll,
       // use the keyboard or skip this hold without waiting for the hero.
       root.classList.remove("intro-lock");
@@ -8522,9 +8525,13 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
       ink.setTransform(cv.width/W,0,0,cv.height/H,0,0);
       maxR=Math.hypot(W,H)*.5+Math.min(154,Math.min(W,H)*.16);
       buildSketch();buildCrest();
+      wetPaper=false;
+      if(water)water.resize();
     }
     function drawSketch(t){
-      var f=Math.min(1,(t+139)/(HOLD+FALL+106));
+      // Preserve the stagger of the real branch junctions. The first long
+      // strokes now have time to unfurl before the drop starts to accelerate.
+      var f=Math.min(1,(t+115)/(HOLD+FALL+70));
       sweep(f);
       x.globalAlpha=1;x.globalCompositeOperation="source-over";
       x.drawImage(plate,0,0,W,H);
@@ -8538,17 +8545,21 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
     /* The meniscus contracts as the ink clears the brush. A curved reflection
        and a concentrated lower caustic distinguish the drop from its shadow. */
     function dropSize(){return Math.max(16,Math.min(32,Math.min(W,H)*.037));}
-    function falling(cx,cy,p,crush){
+    function falling(cx,cy,p,crush,gather){
       crush=crush||0;
-      var r=dropSize(),e=p*p,
-          y0=r*2.02,y=y0+(cy-y0)*e,stretch=1+.29*Math.sin(p*Math.PI)+.105*p,g;
+      // The bead swells and draws out a narrow neck before it breaks free.
+      if(gather===undefined)gather=p?1:0;
+      var r=dropSize()*(.79+.21*gather),e=p*p,
+          y0=r*(1.69+.33*gather),y=y0+(cy-y0)*e,
+          stretch=1+.055*Math.sin(gather*Math.PI)+.29*Math.sin(p*Math.PI)+.105*p,g;
       var core=light?"#0a1220":"#020611",rim=light?"#394759":"#8eb0c9";
       var tail=Math.max(0,y-r*1.05);
       if(p<.5){
         var u=1-ease(p*2.1);
         x.globalAlpha=u;x.fillStyle=core;
-        x.beginPath();x.moveTo(cx-r*.66,-3);x.quadraticCurveTo(cx-r*.046,tail*.57,cx-r*.07,tail+5);
-        x.lineTo(cx+r*.06,tail+5);x.quadraticCurveTo(cx+r*.14,tail*.14,cx+r*.39,-3);x.closePath();x.fill();
+        var neck=r*(.24-.17*gather)*(1-.82*ease(p*2.7));
+        x.beginPath();x.moveTo(cx-r*.48,-3);x.quadraticCurveTo(cx-neck*.64,tail*.4,cx-neck,tail+5);
+        x.lineTo(cx+neck,tail+5);x.quadraticCurveTo(cx+neck*1.22,tail*.17,cx+r*.37,-3);x.closePath();x.fill();
         x.globalAlpha=1;
       }
       for(var i=1;i<6;i++){
@@ -8706,7 +8717,7 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
         var a=1.45*(1-rebound)+1.76*4*rebound*(1-rebound);
         bead(.05*rebound,-a,.248*(.57+.43*ease(rebound*7)),1.04+.43*Math.pow(2*rebound-1,2),0,1-ease((rebound-.9)*10));
       }
-      echo(.05,0,(ms-740)/240,1.7);
+      echo(.05,0,(ms-744)/210,1.31);
       if(life)crown(false);
       // Each ejected bead has its own flight time, apogee and landing ring.
       for(var i=0;i<16;i++){
@@ -8724,6 +8735,241 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
       }
       x.restore();
     }
+    /* A thin surface above the two registered drawings. Both of the optical
+       paths below leave the original 3D scene untouched. Once the ripple is
+       clear, the page is looking directly at that scene again. */
+    var water=null,waterTried=false,wetPaper=false;
+    function liquidSurface(){
+      var surface=document.createElement("canvas"),gl,program,images=[],quad,settings,
+          vertex,fragment,missing=false,painted=false,ready=false,linked=false;
+      if(!surface.setAttribute||!cv.parentNode||!cv.parentNode.insertBefore)return null;
+      function dispose(){
+        if(surface.parentNode)surface.remove();
+        if(!gl)return;
+        if(!gl.isContextLost()){
+          images.forEach(function(tex){gl.deleteTexture(tex);});
+          if(quad)gl.deleteBuffer(quad);
+          if(program)gl.deleteProgram(program);
+          if(vertex)gl.deleteShader(vertex);
+          if(fragment)gl.deleteShader(fragment);
+          surface.width=surface.height=1;
+        }
+        gl=null;
+      }
+      function shader(kind,code){
+        var part=gl.createShader(kind);
+        gl.shaderSource(part,code);gl.compileShader(part);return part;
+      }
+      function texture(index,picture){
+        gl.activeTexture(gl.TEXTURE0+index);
+        if(!images[index]){
+          images[index]=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,images[index]);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        }else gl.bindTexture(gl.TEXTURE_2D,images[index]);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,picture);
+      }
+      function resize(){
+        ready=painted=false;
+        var px=Math.min(cv.width/W,cv.height/H,W<=700?1.4:1.5,
+                        Math.sqrt(1900000/(W*H)),limit/Math.max(W,H));
+        surface.width=Math.max(1,Math.round(W*px));surface.height=Math.max(1,Math.round(H*px));
+        if(surface.width!==gl.drawingBufferWidth||surface.height!==gl.drawingBufferHeight)missing=true;
+        gl.viewport(0,0,surface.width,surface.height);
+      }
+      function prepare(){
+        if(missing||gl.isContextLost())return false;
+        if(!linked){
+          if(!gl.getProgramParameter(program,gl.LINK_STATUS))return false;
+          gl.useProgram(program);linked=true;
+          quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+          gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+          gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+          function loc(name){return gl.getUniformLocation(program,name);}
+          gl.uniform1i(loc("brush"),0);gl.uniform1i(loc("neurons"),1);
+          gl.uniform1f(loc("day"),light?1:0);
+          var rgb=css("--bg").match(/^#([a-f0-9]{6})$/i),ground=rgb?rgb[1]:light?"f1f0ed":"101114";
+          gl.uniform3f(loc("ground"),parseInt(ground.slice(0,2),16)/255,parseInt(ground.slice(2,4),16)/255,parseInt(ground.slice(4),16)/255);
+          settings={view:loc("view"),wave:loc("wave")};
+        }
+        if(!ready){
+          var scene=document.getElementById("neuroBg");
+          if(!scene||Math.max(plate.width,plate.height,scene.width,scene.height)>limit)return false;
+          gl.uniform3f(settings.view,W,H,dropSize());
+          texture(1,scene);
+          // An empty, single-pixel draw compiles the first material pass while
+          // the brush is still travelling. The final paper is uploaded once.
+          gl.activeTexture(gl.TEXTURE0);
+          if(!images[0])texture(0,stamp.canvas);
+          gl.uniform4f(settings.wave,0,1,0,0);
+          gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,1,1);
+          gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);
+          if(gl.getError()!==gl.NO_ERROR)return false;
+          ready=true;
+        }
+        return true;
+      }
+      function render(radius,aspect,ms,rp){
+        if(!prepare())return false;
+        if(!painted){
+          texture(0,plate);
+          if(gl.getError()!==gl.NO_ERROR)return false;
+          if(!surface.parentNode)cv.parentNode.insertBefore(surface,cv);
+          painted=true;
+        }
+        gl.uniform4f(settings.wave,radius,aspect,ms*.001,rp);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+        return true;
+      }
+      try{
+        surface.className="intro-water";surface.setAttribute("aria-hidden","true");
+        gl=surface.getContext("webgl",{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,
+          stencil:false,preserveDrawingBuffer:false,failIfMajorPerformanceCaveat:true,powerPreference:"low-power"});
+        if(!gl)return null;
+        var limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        if(!gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT).precision){dispose();return null;}
+        vertex=shader(gl.VERTEX_SHADER,`
+    attribute vec2 position;
+    varying highp vec2 uv;
+    void main(){
+      uv=position*vec2(.5,-.5)+.5;
+      gl_Position=vec4(position,0.,1.);
+    }`);
+        fragment=shader(gl.FRAGMENT_SHADER,surfaceShader);
+        program=gl.createProgram();
+        gl.attachShader(program,vertex);gl.attachShader(program,fragment);
+        gl.bindAttribLocation(program,0,"position");gl.linkProgram(program);
+        resize();
+        return {prepare:prepare,resize:resize,render:render,dispose:dispose};
+      }catch(e){dispose();return null;}
+    }
+    function releaseWater(){
+      if(water)water.dispose();
+      water=null;
+    }
+    // The drop radius is the unit of length. A radial wave packet carries
+    // the long swell and shorter capillary waves. Its derivatives drive
+    // the bend, the shadow in each trough and the narrow bands of light.
+    var surfaceShader=`
+    precision highp float;
+    varying vec2 uv;
+    uniform sampler2D brush,neurons;
+    uniform vec3 view,ground;
+    uniform vec4 wave;
+    uniform float day;
+
+    float sq(float t){return t*t;}
+    float bell(float v){return 1.0/sq(1.0+v*v);}
+    // Slope and curvature of a broadened travelling wave, including the
+    // envelope derivative. Wavelengths shorten across the dispersing packet.
+    vec2 packet(float z,float width,float k,float chirp,float phase){
+      float w=1./(width*width+z*z);
+      float envelope=sq(width*width*w);
+      float slope=-4.*z*w,curve=4.*(z*z-width*width)*w*w;
+      float a=k*z+chirp*z*z+phase,f=k+2.*chirp*z;
+      float sn=sin(a),cs=cos(a);
+      return envelope*vec2(slope*cs-f*sn,(curve+slope*slope-f*f)*cs-(2.*slope*f+2.*chirp)*sn);
+    }
+    void main(){
+      float R=view.z,aspect=wave.y,t=wave.z,p=wave.w;
+      vec2 xy=(uv-.5)*view.xy/R;
+      vec2 q=xy/vec2(1.,aspect);
+      float r=length(q),front=wave.x/R,d=r-front;
+      float ahead=4.45+.096*front,behind=6.8+front*.47;
+      // Leave room for the small, later wave when the bead lands again.
+      float echoTime=t-.745;
+      float echoR=echoTime*9.4;
+      bool echoZone=echoTime>0.&&echoTime<1.05&&abs(r-echoR)<4.;
+      if(d>ahead){gl_FragColor=texture2D(brush,uv);return;}
+      if(d< -behind&&!echoZone){gl_FragColor=vec4(0.);return;}
+      vec2 radial=q/max(r,.001);
+      float rise=smoothstep(0.,.093,t);
+      float decay=rise*(1.-smoothstep(.57,.985,p));
+      // Small, travelling disturbances. Coordinate gradients keep the change
+      // in the reflection aligned with the local tilt of the wave.
+      vec3 a=vec3(.81*q.x+.27*q.y,1.33*q.y-.44*q.x,1.87*q.x+1.65*q.y)+
+             vec3(-1.9,1.37,-2.44)*t+vec3(.6,2.4,.3);
+      vec3 b=vec3(2.72*q.y-1.46*q.x,4.7*q.x+.83*q.y,5.33*q.y-2.74*q.x)+
+             vec3(2.42,-3.1,3.46)*t+vec3(.1,.8,1.38);
+      vec3 low=sin(a),high=sin(b);
+      vec3 ca=cos(a)*vec3(.147,.083,.043),cb=cos(b)*vec3(.028,.014,.01);
+      float swell=dot(low,vec3(.147,.083,.043)),stir=dot(high,vec3(.028,.014,.01));
+      vec2 flow=vec2(dot(ca,vec3(.81,-.44,1.87))+dot(cb,vec3(-1.46,4.7,-2.74)),
+                     dot(ca,vec3(.27,1.33,1.65))+dot(cb,vec3(2.72,.83,5.33)));
+      float uneven=smoothstep(.3,3.8,front)*(.98-.32*p);
+      float z=d+(swell+stir)*uneven;
+      float edge=z+uneven*(stir*1.68+.023*sin(9.34*q.x-6.15*q.y+t));
+      float washed=1.-smoothstep(-.43,.47,edge);
+      float grow=smoothstep(.01,1.9,front),f=decay*grow;
+      float group=1.0+.061*front;
+      float gain=f*inversesqrt(1.+.051*front)*(1.-smoothstep(ahead-1.36,ahead,d))
+                 *(1.-smoothstep(behind-1.9,behind,-d));
+      // Long wave, capillary precursor, and the weaker returning jet.
+      vec2 primary=packet(z+.78*group,1.72+.064*front,2.98,-.109,1.14+2.4*t);
+      vec2 leading=packet(z-1.23*group,1.06+.017*front,6.34,.17,1.7-3.8*t);
+      float late=z+.34*front+.96;
+      vec2 trailing=packet(late,1.47+front*.057,3.77,-.09,.42+2.21*t);
+      float back=smoothstep(.19,.46,t);
+      vec2 field=(.245*primary+.061*leading+back*.104*trailing)*gain;
+      // The returning bead sends a smaller, shorter wave through the wake.
+      // Combine slopes before shading, so the ripples interfere naturally.
+      if(echoZone){
+        float k=r-echoR+(.35*swell+.23*stir);
+        float hit=smoothstep(0.,.088,echoTime)*(1.-smoothstep(.22,1.05,echoTime));
+        field+=.054*packet(k,1.19+.51*echoTime,5.35,.12,echoTime*2.1)*
+               (hit*(1.-smoothstep(2.6,3.9,abs(k))));
+      }
+      float wake=bell((z+1.12*group)/(.86+group))+.48*bell(late/1.73)*back;
+      vec2 grad=(radial+uneven*flow)*field.x;
+      grad+=gain*wake*(flow*.68+vec2(low.y,high.x)*.073);
+      grad.y*=1.0/mix(.62,1.,aspect);
+      grad*=smoothstep(.12,1.29,r);
+      // Snell refraction at the air/water interface. One bent ray samples
+      // both plates, so stems and fine bifurcations cannot slip apart.
+      vec3 n=normalize(vec3(-grad,1.));
+      vec3 ray=refract(vec3(0.,0.,-1.),n,.75019);
+      vec2 bend=ray.xy/(-ray.z)*vec2(1.,aspect)*R*2.32;
+      vec2 margin=min(uv,1.-uv)*view.xy;
+      vec2 at=uv+bend*smoothstep(vec2(0.),vec2(R*1.15),margin)/view.xy;
+      vec4 cell=texture2D(neurons,at);
+      vec3 colour=cell.rgb+ground*(1.-cell.a);
+      vec3 rgb=mix(texture2D(brush,at).rgb,colour,washed);
+      // The ink is suspended at the meniscus. Its density breaks up along
+      // the leading edge as water entrains clear fluid on either side.
+      float pigmentWidth=.26+.09*low.y+.05*high.x;
+      float stain=bell((edge-.06)/pigmentWidth)*(.74+.15*low.x)+.28*bell((edge-.2)/.65);
+      vec3 dye=mix(vec3(.034,.081,.134),vec3(.08,.16,.245),day);
+      rgb=mix(rgb,dye,clamp(stain*decay*(.62+.19*day),0.,.85));
+      // Convergence of adjacent rays, plus a warm window and a cool sky
+      // reflected by opposing slopes. Flat water has no artificial tint.
+      vec3 refl=reflect(vec3(0.,0.,-1.),n);
+      float C=clamp(field.y*.40,-.94,.94);
+      float lightFilm=clamp(length(grad)*2.3+abs(C)*.46,0.,1.);
+      float bright=clamp(-C,0.,1.),shadow=clamp(C,0.,1.);
+      float fres=.022+.978*pow(max(0.,1.-n.z),5.);
+      float window=bell((refl.x*.41+refl.y*.91+.54)*6.3);
+      float fine=bell((refl.x*.41+refl.y*.91+.66)*20.);
+      float bounce=bell((refl.x*.91-refl.y*.41-.62)*12.);
+      vec3 sky=mix(vec3(.23,.37,.51),vec3(.95,.988,1.),smoothstep(-.28,.74,-refl.y));
+      vec3 sun=vec3(1.,.819,.569);
+      // Transmit most of the paint. Sloped facets reflect the room and lose
+      // a little transmitted light, especially against the bright paper.
+      float shade=shadow*(.16+.058*day)+day*max(0.,refl.y)*.112*lightFilm;
+      rgb*=1.-vec3(1.04,1.,.94)*shade;
+      rgb=mix(rgb,sky,min(.26,(fres*1.8+.053*day)*lightFilm));
+      vec3 shine=sky*(window*.46+fine*.85)+sun*(bounce*.73+bright*bright*.32);
+      vec3 light=shine*lightFilm+sky*(.083*bright);
+      // Limit the reflection to the remaining headroom of each channel.
+      // Fine twigs stay visible even when they cross a caustic.
+      light+=mix(sun,sky,.44+.4*low.x)*bell((edge+.104)*22.)*decay*(.55+.29*high.y);
+      rgb+=(1.-rgb)*(1.-exp(-light*mix(1.26,.64,day)));
+      float alpha=max(1.-smoothstep(-.56,.0,-edge),smoothstep(.0,.135,gain*wake+lightFilm));
+      gl_FragColor=vec4(rgb*alpha,alpha);
+    }`;
     /* Water moves faster than pigment. Each crest follows a slightly disturbed
        surface. Keep the wavelengths fixed to the liquid as the wave travels. */
     function buildCrest(){
@@ -8746,25 +8992,25 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
       }
       x.closePath();
     }
-    // Bend only the visible paper at each advancing crest. The source remains
-    // still and the radius is continuous even if a browser skips a frame.
-    function lens(cx,cy,r,aspect,jitter,band,f,amp){
-      if(f<.01||r<12||r>maxR+band)return;
-      var width=Math.min(r*.24,band),w=W*.5,h=H*.5,
-          scale=Math.min(.16,band*.176/r)*amp;
+    // Canvas-only path. Use the two real drawings as lenses, with no pixel
+    // readback. Slopes on opposite sides of the crest bend in opposite directions.
+    var waterBase;
+    function lens(source,r,aspect,k,width,shift,twist,a){
+      if(!source||a<.015||r<10||r>maxR+width)return;
+      width=Math.min(r*.21,width);
+      var s=1+Math.min(.14,Math.max(-.14,shift/r)),shear=twist/r;
       x.save();
-      // Two neighbours focus and diverge the original strokes in opposite directions.
-      for(var i=0;i<2;i++){
-        var s=1+(i?-.87:1)*scale,rad=r+width*(i?-.04:.11),lip=width*(i?.39:.48);
-        x.save();
-        edge(rad,jitter,lip,.07);
-        var inner=Math.max(1,rad-lip);x.moveTo(inner,0);x.arc(0,0,inner,TAU,0,true);
-        x.clip("evenodd");
-        x.scale(1,1/aspect);
-        x.globalAlpha=f*(i?.65:.85);
-        x.drawImage(plate,-w*s,-h*s,w*2*s,h*2*s);
-        x.restore();
+      edge(r,k,width,.06);
+      var inner=r-width;
+      x.moveTo(inner,0);x.arc(0,0,inner,TAU,0,true);
+      x.clip("evenodd");
+      x.transform(s,shear,-shear/aspect,s/aspect,0,0);
+      if(source!==plate){
+        // The neuron canvas has a transparent background. Cover only this
+        // thin strip, so the unrefracted branches don't show through it.
+        x.globalAlpha=1;x.fillStyle=waterBase;x.fillRect(-W,-H,W*2,H*2);
       }
+      x.globalAlpha=a;x.drawImage(source,-W*.5,-H*.5,W,H);
       x.restore();
     }
     // Narrow reflected bands, a translucent trough, then a caustic that
@@ -8790,9 +9036,9 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
         edge(r,k*.96,-w*.29,.03);x.lineWidth=.88;x.globalAlpha=a*.85;x.strokeStyle=l;x.stroke();
       }
     }
-    function impact(cx,cy,r,rp,ms){
+    function impact(cx,cy,r,rp,ms,aspect){
       var d=dropSize(),amp=1-ease((rp-.54)/.45),lift=ease(r/(d*2.4)),
-          aspect=.295+.705*ease(ms/920),band=d*(1.35+.43*rp)*lift,
+          band=d*(1.35+.43*rp)*lift,
           jitter=(.72+d*.056)*lift*(1-rp*.74),lead=r+band*(1.42+rp*.94),
           rise=ease(ms/91),power=amp*rise;
       var sin=Math.sin(rp*11),cos=Math.cos(rp*11);
@@ -8801,10 +9047,12 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
       }
       x.save();x.translate(cx,cy);x.scale(1,aspect);
       // A clear shock front passes over the ink before the colour arrives.
-      lens(cx,cy,lead,aspect,jitter*.68,band*.96,power,1-rp*.38);
-      caustic(lead+band*.59,band*.41,jitter*.37,power*.36,false);
-      caustic(lead,band*.8,jitter*.67,power*.96,true);
-      caustic(lead-band*.59,band*.36,jitter*.52,power*.43,false);
+      var bend=d*.19*(1-rp*.35)*power,twist=bend*(sin*.34+cos*.13);
+      lens(plate,lead+band*.14,aspect,jitter*.68,band*.22,bend*.68,twist,.94*power);
+      lens(plate,lead-band*.21,aspect,jitter*.51,band*.2,-bend*.57,-twist,.91*power);
+      caustic(lead+band*.59,band*.41,jitter*.37,power*.25,false);
+      caustic(lead,band*.84,jitter*.67,power*.72,true);
+      caustic(lead-band*.59,band*.36,jitter*.52,power*.32,false);
       if(r>0){
         var inkBlue=light?"#132439":"#041226",inkBlue2=light?"#324451":"#354c63";
         // Negative space in the middle exposes the page. Only the wetted rim
@@ -8812,18 +9060,26 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
         x.globalAlpha=1;
         edge(r,jitter,0,.74);
         x.save();x.clip();x.clearRect(-cx,-cy/aspect,W,H/aspect);x.restore();
-        x.globalAlpha=.19*power;x.strokeStyle=inkBlue2;x.lineWidth=band*.65+.05;x.stroke();
-        x.globalAlpha=.12*power;x.lineWidth=band*1.02+.05;x.stroke();
-        var w=Math.min(r,band*1.48),g;
+        var scene=document.getElementById("neuroBg");
+        if(!waterBase)waterBase=css("--bg");
+        if(r>band*1.82&&power>.022){
+          var rear=r-band*(.63+rp*.85);
+          lens(scene,rear+band*.20,aspect,jitter*.7,band*.21,bend,twist,1);
+          lens(scene,rear-band*.16,aspect,jitter*.58,band*.2,-bend*.63,-twist,1);
+          lens(scene,r-band*(1.24+rp*1.49),aspect,jitter*.42,band*.18,bend*.42,-twist*.66,1);
+        }
+        edge(r,jitter,0,.74);
+        x.globalAlpha=.105*power;x.strokeStyle=inkBlue2;x.lineWidth=band*.52+.05;x.stroke();
+        var w=Math.min(r,band*.93),g;
         if(w>.15){
           g=ramp(x.createRadialGradient(0,0,r-w,0,0,r+w*.82),[
             0,tint(inkBlue,0),.18,tint(inkBlue2,.08),.31,tint(inkBlue2,.21),
             .423,tint(inkBlue,.6),.5,tint(inkBlue,.96),.562,tint(inkBlue,.88),
             .66,tint(inkBlue2,.41),.74,tint(inkBlue2,.12),1,tint(inkBlue2,0)]);
-          x.globalAlpha=(.65+.35*rise)*(1-ease((rp-.64)/.34));
+          x.globalAlpha=(.36+.39*rise)*(1-ease((rp-.57)/.38));
           x.fillStyle=g;x.beginPath();x.arc(0,0,r+w*.82,0,TAU);if(r>w)x.arc(0,0,r-w,TAU,0,true);x.fill();
           // The meniscus carries a fine warm rim and a broken mineral reflection.
-          edge(r,jitter,.03*band,.74);x.strokeStyle=inkBlue;x.lineWidth=band*.17;x.stroke();
+          edge(r,jitter,.03*band,.74);x.strokeStyle=inkBlue;x.lineWidth=band*.084;x.stroke();
           edge(r,jitter,-.076*band,.45);
           x.strokeStyle=ramp(x.createLinearGradient(-r,-.6*r,r,.6*r),[
             0,"#8dbcbf",.16,"#fff5dd",.32,"#ab9976",.43,"#9cbdca",.65,"#f3ca88",.81,"#fff8df",1,"#adc2c9"]);
@@ -8848,21 +9104,50 @@ section.hero{min-height:calc(100svh - var(--header-space));padding:clamp(18px,4v
       x.restore();
       x.save();x.translate(cx,cy);splash(ms);x.restore();
     }
-    var HOLD=120, FALL=740, RIPPLE=2180, HERO_DELAY=520;
+    var HOLD=320, FALL=740, RIPPLE=2180, HERO_DELAY=520;
+    function warmWater(t){
+      if(!waterTried&&t>135){
+        waterTried=true;
+        water=liquidSurface();
+      }
+      if(water&&t>507&&t<HOLD+FALL){
+        try{if(!water.prepare())releaseWater();}catch(e){releaseWater();}
+      }
+    }
     function frame(now){
       if(done)return;
-      var t=now-t0,cx=W*.5,cy=H*.5;
+      // The first rAF timestamp can predate the setup of the paper. Keep
+      // the drawing clock monotonic while the browser paints its first frame.
+      var t=Math.max(0,now-t0),cx=W*.5,cy=H*.5;
       var ms=t-HOLD-FALL;
       if(ms>=RIPPLE){finish(true);return;}
-      drawSketch(t);
       if(ms<0){
-        falling(cx,cy,unit((t-HOLD)/FALL));
+        drawSketch(t);
+        falling(cx,cy,unit((t-HOLD)/FALL),0,ease(t/HOLD));
+        warmWater(t);
       }else{
         // The colour plate is still registered to the brush until the last crest passes.
         // Nearly constant phase speed. High curvature at contact softens as the
         // wave spreads and the circumference grows.
-        var rp=ms/RIPPLE,rad=maxR*rp*(1.24-.24*rp);
-        impact(cx,cy,rad,rp,ms);
+        var rp=ms/RIPPLE,rad=maxR*rp*(1.24-.24*rp),aspect=.295+.705*ease(ms/920);
+        if(!wetPaper){
+          drawSketch(HOLD+FALL);
+          var size=stamp.size;
+          ink.save();ink.globalAlpha=.98;ink.imageSmoothingQuality="high";
+          ink.drawImage(stamp.canvas,Math.round(W-size-Math.max(14,W*.045)),Math.round(H-size-Math.max(12,H*.059)),size,size);
+          ink.restore();
+          wetPaper=true;
+        }
+        if(water){
+          try{if(!water.render(rad,aspect,ms,rp))releaseWater();}catch(e){releaseWater();}
+        }
+        if(water){
+          x.clearRect(0,0,W,H);
+          x.save();x.translate(cx,cy);splash(ms);x.restore();
+        }else{
+          x.globalAlpha=1;x.drawImage(plate,0,0,W,H);
+          impact(cx,cy,rad,rp,ms,aspect);
+        }
         if(ms<78)falling(cx,cy,1,ease(ms/78));
       }
       requestAnimationFrame(frame);
